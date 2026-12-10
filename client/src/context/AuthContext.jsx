@@ -55,8 +55,27 @@ export function AuthProvider({ children }) {
           return;
         }
 
+        const allowedRoles = [
+          "admin",
+          "superAdmin",
+          "stationeryAdmin",
+          "warehouseAdmin",
+          "department",
+        ];
+
+        const role = userData.role || null;
+
+        if (!allowedRoles.includes(role)) {
+          console.error("Invalid user role.");
+
+          setCurrentUser(user);
+          setUserRole(null);
+          setDepartmentId(null);
+          return;
+        }
+
         setCurrentUser(user);
-        setUserRole(userData.role || null);
+        setUserRole(role);
         setDepartmentId(userData.departmentId || null);
       } catch (error) {
         console.error("Error loading user profile:", error);

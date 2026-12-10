@@ -29,11 +29,19 @@ export default function ProtectedRoute({
   }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(userRole)) {
+    if (["admin", "superAdmin", "stationeryAdmin"].includes(userRole)) {
+      return <Navigate to="/dashboard" replace />;
+    }
+
+    if (userRole === "warehouseAdmin") {
+      return <Navigate to="/warehouse/dashboard" replace />;
+    }
+
     if (userRole === "department") {
       return <Navigate to="/department-requests" replace />;
     }
 
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return children;

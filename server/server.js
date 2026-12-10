@@ -18,6 +18,13 @@ import stockIssuingRoutes from "./routes/stockIssuingRoutes.js";
 import reorderRoutes from "./routes/reorderRoutes.js";
 import departmentRoutes from "./routes/departmentRoutes.js";
 import departmentRequestRoutes from "./routes/departmentRequestRoutes.js";
+import warehouseItemRoutes from "./routes/warehouseItemRoutes.js";
+import warehouseSupplierRoutes from "./routes/warehouseSupplierRoutes.js";
+import warehouseReceivingRoutes from "./routes/warehouseReceivingRoutes.js";
+import warehouseOutletRoutes from "./routes/warehouseOutletRoutes.js";
+import warehouseIssuingRoutes from "./routes/warehouseIssuingRoutes.js";
+import warehouseBarcodeRoutes from "./routes/warehouseBarcodeRoutes.js";
+import warehouseReportRoutes from "./routes/warehouseReportRoutes.js";
 
 dotenv.config();
 
@@ -44,6 +51,15 @@ app.use("/api/department-requests", departmentRequestRoutes);
 
 // Department account management: administrator only
 app.use("/api/departments", departmentRoutes);
+
+// Warehouse management: warehouse admin and super admin access
+app.use("/api/warehouse/items", warehouseItemRoutes);
+app.use("/api/warehouse/suppliers", warehouseSupplierRoutes);
+app.use("/api/warehouse/receiving", warehouseReceivingRoutes);
+app.use("/api/warehouse/outlets", warehouseOutletRoutes);
+app.use("/api/warehouse/issuing", warehouseIssuingRoutes);
+app.use("/api/warehouse/barcodes", warehouseBarcodeRoutes);
+app.use("/api/warehouse/reports", warehouseReportRoutes);
 
 app.get("/", (req, res) => {
   res.json({

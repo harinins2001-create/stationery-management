@@ -1,6 +1,7 @@
 
 import { adminAuth, db } from "../firebaseAdmin.js";
 
+// Verify Firebase authentication and load user permissions
 export const verifyToken = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -51,9 +52,10 @@ export const verifyToken = async (req, res, next) => {
   }
 };
 
-// Administrator-only permission middleware
+// Existing Administrator permission
+// Both admin and superAdmin have full access
 export const requireAdmin = (req, res, next) => {
-  if (!req.user || req.user.role !== "admin") {
+  if (!req.user || !["admin", "superAdmin"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
       message: "Administrator permission required",
@@ -63,7 +65,51 @@ export const requireAdmin = (req, res, next) => {
   next();
 };
 
-// Department-only permission middleware
+// Super Admin permission
+export const requireSuperAdmin = (req, res, next) => {
+  if (!req.user || !["admin", "superAdmin"].includes(req.user.role)) {
+    return res.status(403).json({
+      success: false,
+      message: "Super Admin permission required",
+    });
+  }
+
+  next();
+};
+
+// Stationery Admin permission
+// Super Admins can also access the stationery module
+export const requireStationeryAdmin = (req, res, next) => {
+  if (
+    !req.user ||
+    !["admin", "superAdmin", "stationeryAdmin"].includes(req.user.role)
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Stationery Admin permission required",
+    });
+  }
+
+  next();
+};
+
+// Warehouse Admin permission
+// Super Admins can also access the warehouse module
+export const requireWarehouseAdmin = (req, res, next) => {
+  if (
+    !req.user ||
+    !["admin", "superAdmin", "warehouseAdmin"].includes(req.user.role)
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Warehouse Admin permission required",
+    });
+  }
+
+  next();
+};
+
+// Department user permission
 export const requireDepartment = (req, res, next) => {
   if (!req.user || req.user.role !== "department") {
     return res.status(403).json({

@@ -202,12 +202,7 @@ function Items() {
         {/* Page heading */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            {/* <h1 className="text-2xl font-bold text-slate-800">
-              Item Management
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Manage stationery items and inventory details.
-            </p> */}
+            
           </div>
 
           <button
