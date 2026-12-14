@@ -205,12 +205,7 @@ export default function AdminRequests() {
     <div className="w-full max-w-[1600px] mx-auto space-y-6 px-5 py-6 sm:px-7 lg:px-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Department Requests
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Review, approve or reject stationery requests from departments.
-          </p>
+          
         </div>
 
         <button

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -8,6 +8,8 @@ import {
   X,
   Trash2,
   Users,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import api from "../services/api";
 
@@ -31,6 +33,10 @@ function WarehouseSuppliers() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
   const fetchSuppliers = async () => {
     try {
       setLoading(true);
@@ -52,16 +58,78 @@ function WarehouseSuppliers() {
     fetchSuppliers();
   }, []);
 
-  const filteredSuppliers = suppliers.filter((supplier) => {
-    const searchText = search.toLowerCase();
+  // Search filtering
+  const filteredSuppliers = useMemo(() => {
+    const searchText = search.trim().toLowerCase();
 
-    return (
-      (supplier.supplierName || "").toLowerCase().includes(searchText) ||
-      (supplier.contactPerson || "").toLowerCase().includes(searchText) ||
-      (supplier.phone || "").toLowerCase().includes(searchText) ||
-      (supplier.email || "").toLowerCase().includes(searchText)
+    return suppliers.filter((supplier) => {
+      return (
+        (supplier.supplierName || "").toLowerCase().includes(searchText) ||
+        (supplier.contactPerson || "").toLowerCase().includes(searchText) ||
+        (supplier.phone || "").toLowerCase().includes(searchText) ||
+        (supplier.email || "").toLowerCase().includes(searchText)
+      );
+    });
+  }, [suppliers, search]);
+
+  // Pagination calculations
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredSuppliers.length / itemsPerPage)
+  );
+
+  const paginatedSuppliers = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+
+    return filteredSuppliers.slice(
+      startIndex,
+      startIndex + itemsPerPage
     );
-  });
+  }, [filteredSuppliers, currentPage, itemsPerPage]);
+
+  const firstItem =
+    filteredSuppliers.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
+
+  const lastItem = Math.min(
+    currentPage * itemsPerPage,
+    filteredSuppliers.length
+  );
+
+  // Reset to first page when search or page size changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, itemsPerPage]);
+
+  // Keep current page valid after deleting or filtering records
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const getPageNumbers = () => {
+    const maxVisiblePages = 5;
+    let startPage = Math.max(
+      1,
+      currentPage - Math.floor(maxVisiblePages / 2)
+    );
+
+    let endPage = Math.min(
+      totalPages,
+      startPage + maxVisiblePages - 1
+    );
+
+    if (endPage - startPage + 1 < maxVisiblePages) {
+      startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+
+    return Array.from(
+      { length: endPage - startPage + 1 },
+      (_, index) => startPage + index
+    );
+  };
 
   const openAddForm = () => {
     setEditingSupplier(null);
@@ -72,6 +140,7 @@ function WarehouseSuppliers() {
 
   const openEditForm = (supplier) => {
     setEditingSupplier(supplier);
+
     setForm({
       supplierName: supplier.supplierName || "",
       contactPerson: supplier.contactPerson || "",
@@ -79,6 +148,7 @@ function WarehouseSuppliers() {
       email: supplier.email || "",
       address: supplier.address || "",
     });
+
     setFormError("");
     setShowForm(true);
   };
@@ -133,6 +203,8 @@ function WarehouseSuppliers() {
 
   const toggleStatus = async (supplier) => {
     try {
+      setError("");
+
       await api.patch(
         `/api/warehouse/suppliers/${supplier.id}/status`,
         { isActive: !supplier.isActive }
@@ -155,6 +227,8 @@ function WarehouseSuppliers() {
     if (!confirmed) return;
 
     try {
+      setError("");
+
       await api.delete(
         `/api/warehouse/suppliers/${supplier.id}`
       );
@@ -169,12 +243,10 @@ function WarehouseSuppliers() {
   };
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto space-y-6 px-5 sm:px-7 lg:px-10 pb-8">
-      <div className="flex flex-col justify-end gap-4 sm:flex-row sm:items-center mt-6">
-        <div>
-          
-        </div>
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-5 pb-8 sm:px-7 lg:px-10">
 
+      {/* Page Actions */}
+      <div className="mt-6 flex flex-col justify-end gap-4 sm:flex-row sm:items-center">
         <button
           onClick={openAddForm}
           className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700"
@@ -184,22 +256,30 @@ function WarehouseSuppliers() {
         </button>
       </div>
 
+      {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-slate-500">Total Suppliers</p>
+              <p className="text-sm text-slate-500">
+                Total Suppliers
+              </p>
+
               <p className="mt-2 text-2xl font-bold text-slate-800">
                 {suppliers.length}
               </p>
             </div>
+
             <Users className="text-blue-600" size={30} />
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div>
-            <p className="text-sm text-slate-500">Active Suppliers</p>
+            <p className="text-sm text-slate-500">
+              Active Suppliers
+            </p>
+
             <p className="mt-2 text-2xl font-bold text-green-600">
               {suppliers.filter((supplier) => supplier.isActive).length}
             </p>
@@ -207,18 +287,20 @@ function WarehouseSuppliers() {
         </div>
       </div>
 
+      {/* Supplier Table */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-semibold text-slate-800">
             Supplier List
           </h2>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <div className="relative">
               <Search
                 size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
+
               <input
                 type="text"
                 value={search}
@@ -230,10 +312,14 @@ function WarehouseSuppliers() {
 
             <button
               onClick={fetchSuppliers}
-              className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50"
+              disabled={loading}
+              className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
               title="Refresh"
             >
-              <RefreshCw size={18} />
+              <RefreshCw
+                size={18}
+                className={loading ? "animate-spin" : ""}
+              />
             </button>
           </div>
         </div>
@@ -260,18 +346,24 @@ function WarehouseSuppliers() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center text-slate-500">
+                  <td
+                    colSpan="6"
+                    className="py-8 text-center text-slate-500"
+                  >
                     Loading suppliers...
                   </td>
                 </tr>
-              ) : filteredSuppliers.length === 0 ? (
+              ) : paginatedSuppliers.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center text-slate-500">
+                  <td
+                    colSpan="6"
+                    className="py-8 text-center text-slate-500"
+                  >
                     No suppliers found.
                   </td>
                 </tr>
               ) : (
-                filteredSuppliers.map((supplier) => (
+                paginatedSuppliers.map((supplier) => (
                   <tr
                     key={supplier.id}
                     className="border-b border-slate-100 hover:bg-slate-50"
@@ -279,15 +371,19 @@ function WarehouseSuppliers() {
                     <td className="px-4 py-4 font-medium text-slate-800">
                       {supplier.supplierName}
                     </td>
+
                     <td className="px-4 py-4 text-slate-600">
                       {supplier.contactPerson || "-"}
                     </td>
+
                     <td className="px-4 py-4 text-slate-600">
                       {supplier.phone || "-"}
                     </td>
+
                     <td className="px-4 py-4 text-slate-600">
                       {supplier.email || "-"}
                     </td>
+
                     <td className="px-4 py-4">
                       <button
                         onClick={() => toggleStatus(supplier)}
@@ -300,6 +396,7 @@ function WarehouseSuppliers() {
                         {supplier.isActive ? "Active" : "Inactive"}
                       </button>
                     </td>
+
                     <td className="px-4 py-4">
                       <div className="flex justify-center gap-2">
                         <button
@@ -309,6 +406,7 @@ function WarehouseSuppliers() {
                         >
                           <Pencil size={17} />
                         </button>
+
                         <button
                           onClick={() => deleteSupplier(supplier)}
                           className="rounded-lg p-2 text-red-600 hover:bg-red-50"
@@ -324,14 +422,86 @@ function WarehouseSuppliers() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls */}
+        {!loading && filteredSuppliers.length > 0 && (
+          <div className="mt-5 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <span>Rows per page:</span>
+
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-blue-500"
+              >
+                <option value={5}>5</option>
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+
+              <span className="ml-1">
+                Showing {firstItem}–{lastItem} of {filteredSuppliers.length} suppliers
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-start gap-1 sm:justify-end">
+              <button
+                onClick={() =>
+                  setCurrentPage((page) => Math.max(1, page - 1))
+                }
+                disabled={currentPage === 1}
+                className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                title="Previous page"
+              >
+                <ChevronLeft size={18} />
+              </button>
+
+              {getPageNumbers().map((page) => (
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`min-w-9 rounded-lg px-3 py-2 text-sm font-medium ${
+                    currentPage === page
+                      ? "bg-blue-600 text-white"
+                      : "border border-slate-300 text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                onClick={() =>
+                  setCurrentPage((page) =>
+                    Math.min(totalPages, page + 1)
+                  )
+                }
+                disabled={currentPage === totalPages}
+                className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                title="Next page"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
+      {/* Add / Edit Supplier Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-bold text-slate-800">
-                {editingSupplier ? "Edit Supplier" : "Add Warehouse Supplier"}
+                {editingSupplier
+                  ? "Edit Supplier"
+                  : "Add Warehouse Supplier"}
               </h2>
 
               <button
@@ -347,6 +517,7 @@ function WarehouseSuppliers() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Supplier Name *
                 </label>
+
                 <input
                   type="text"
                   value={form.supplierName}
@@ -363,6 +534,7 @@ function WarehouseSuppliers() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Contact Person
                 </label>
+
                 <input
                   type="text"
                   value={form.contactPerson}
@@ -378,6 +550,7 @@ function WarehouseSuppliers() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Phone Number
                 </label>
+
                 <input
                   type="text"
                   value={form.phone}
@@ -393,6 +566,7 @@ function WarehouseSuppliers() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Email Address
                 </label>
+
                 <input
                   type="email"
                   value={form.email}
@@ -408,6 +582,7 @@ function WarehouseSuppliers() {
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Address
                 </label>
+
                 <textarea
                   value={form.address}
                   onChange={(e) =>

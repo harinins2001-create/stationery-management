@@ -4,10 +4,37 @@ import { db } from "../firebaseAdmin.js";
 import {
   verifyToken,
   requireAdmin,
-  requireDepartment,
 } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+// Allow Department Users and Warehouse Admins to submit
+// and view their own stationery requests.
+const requireRequestAccess = (req, res, next) => {
+  console.log("Request access check:", {
+    uid: req.user?.uid,
+    email: req.user?.email,
+    role: req.user?.role,
+  });
+
+  const allowedRoles = [
+  "admin",
+  "superAdmin",
+  "stationeryAdmin",
+  "warehouseAdmin",
+  "receiptingAdmin",
+  "department",
+];
+
+  if (!req.user || !allowedRoles.includes(req.user.role)) {
+    return res.status(403).json({
+      success: false,
+      message: "Request access permission required.",
+    });
+  }
+
+  next();
+};
 
 router.use(verifyToken);
 
@@ -73,7 +100,8 @@ router.patch("/:id/review", requireAdmin, async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Administrator comment must be 1000 characters or fewer",
+        message:
+          "Administrator comment must be 1000 characters or fewer",
       });
     }
 
@@ -170,9 +198,7 @@ router.patch("/:id/review", requireAdmin, async (req, res) => {
 
           const approvedQuantity = approvalMap.get(item.itemId);
 
-          if (
-            approvedQuantity > item.requestedQuantity
-          ) {
+          if (approvedQuantity > item.requestedQuantity) {
             const error = new Error(
               `Approved quantity cannot exceed requested quantity for ${item.itemName}`
             );
@@ -232,16 +258,15 @@ router.patch("/:id/review", requireAdmin, async (req, res) => {
 
     return res.status(error.statusCode || 500).json({
       success: false,
-      message:
-        error.statusCode
-          ? error.message
-          : "Failed to review department request",
+      message: error.statusCode
+        ? error.message
+        : "Failed to review department request",
     });
   }
 });
 
-// GET: Retrieve active stationery items for department requests
-router.get("/items", requireDepartment, async (req, res) => {
+// GET: Retrieve active stationery items
+router.get("/items", requireRequestAccess, async (req, res) => {
   try {
     const snapshot = await db
       .collection("items")
@@ -268,10 +293,7 @@ router.get("/items", requireDepartment, async (req, res) => {
       items,
     });
   } catch (error) {
-    console.error(
-      "Error retrieving department stationery catalogue:",
-      error
-    );
+    console.error("Error retrieving stationery catalogue:", error);
 
     return res.status(500).json({
       success: false,
@@ -280,21 +302,12 @@ router.get("/items", requireDepartment, async (req, res) => {
   }
 });
 
-// GET: Retrieve requests belonging to the logged-in department
-router.get("/my", requireDepartment, async (req, res) => {
+// GET: Retrieve requests belonging to the logged-in user
+router.get("/my", requireRequestAccess, async (req, res) => {
   try {
-    const departmentId = req.user.departmentId;
-
-    if (!departmentId) {
-      return res.status(403).json({
-        success: false,
-        message: "Department account is not linked to a department",
-      });
-    }
-
     const snapshot = await db
       .collection("departmentRequests")
-      .where("departmentId", "==", departmentId)
+      .where("requestedByUid", "==", req.user.uid)
       .get();
 
     const requests = snapshot.docs.map((doc) => ({
@@ -303,8 +316,13 @@ router.get("/my", requireDepartment, async (req, res) => {
     }));
 
     requests.sort((a, b) => {
-      const dateA = a.submittedAt?.toMillis?.() || 0;
-      const dateB = b.submittedAt?.toMillis?.() || 0;
+      const dateA = a.submittedAt?.toMillis
+        ? a.submittedAt.toMillis()
+        : new Date(a.submittedAt || 0).getTime();
+
+      const dateB = b.submittedAt?.toMillis
+        ? b.submittedAt.toMillis()
+        : new Date(b.submittedAt || 0).getTime();
 
       return dateB - dateA;
     });
@@ -314,19 +332,20 @@ router.get("/my", requireDepartment, async (req, res) => {
       requests,
     });
   } catch (error) {
-    console.error("Error retrieving department requests:", error);
+    console.error("Error retrieving user requests:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve department requests",
+      message: "Failed to retrieve your requests",
     });
   }
 });
 
 // POST: Submit a new stationery request
-router.post("/", requireDepartment, async (req, res) => {
+router.post("/", requireRequestAccess, async (req, res) => {
   try {
-    const departmentId = req.user.departmentId;
+    const departmentId = req.user.departmentId || null;
+    const userRole = req.user.role;
 
     const {
       requestedBy,
@@ -336,7 +355,7 @@ router.post("/", requireDepartment, async (req, res) => {
       items,
     } = req.body;
 
-    if (!departmentId) {
+    if (userRole === "department" && !departmentId) {
       return res.status(403).json({
         success: false,
         message: "Department account is not linked to a department",
@@ -388,6 +407,16 @@ router.post("/", requireDepartment, async (req, res) => {
       });
     }
 
+    if (
+      typeof remarks !== "string" ||
+      remarks.length > 1000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Remarks must be 1000 characters or fewer",
+      });
+    }
+
     const requestedItems = new Map();
 
     for (const item of items) {
@@ -420,20 +449,33 @@ router.post("/", requireDepartment, async (req, res) => {
       requestedItems.set(item.itemId, combinedQuantity);
     }
 
-    const departmentRef = db
-      .collection("departments")
-      .doc(departmentId);
+    // Department Users must have an active department.
+    // Warehouse Admin requests are recorded under Warehouse.
+    let departmentName = "Warehouse";
 
-    const departmentDoc = await departmentRef.get();
+    if (userRole === "department") {
+      const departmentRef = db
+        .collection("departments")
+        .doc(departmentId);
 
-    if (
-      !departmentDoc.exists ||
-      departmentDoc.data().isActive !== true
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: "Department is inactive or unavailable",
-      });
+      const departmentDoc = await departmentRef.get();
+
+      if (
+        !departmentDoc.exists ||
+        departmentDoc.data().isActive !== true
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: "Department is inactive or unavailable",
+        });
+      }
+
+      const departmentData = departmentDoc.data();
+
+      departmentName =
+        departmentData.departmentName ||
+        departmentData.name ||
+        "Department";
     }
 
     const validatedItems = [];
@@ -469,16 +511,14 @@ router.post("/", requireDepartment, async (req, res) => {
 
     const requestData = {
       departmentId,
-      departmentName: departmentDoc.data().departmentName,
+      departmentName,
       requestedBy: requestedBy.trim(),
       requestedByUid: req.user.uid,
       requesterEmail: req.user.email || "",
+      requesterRole: userRole,
       requiredDate,
       purpose: purpose.trim(),
-      remarks:
-        typeof remarks === "string"
-          ? remarks.trim()
-          : "",
+      remarks: remarks.trim(),
       items: validatedItems,
       status: "Pending",
       submittedAt: now,

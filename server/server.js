@@ -25,6 +25,7 @@ import warehouseOutletRoutes from "./routes/warehouseOutletRoutes.js";
 import warehouseIssuingRoutes from "./routes/warehouseIssuingRoutes.js";
 import warehouseBarcodeRoutes from "./routes/warehouseBarcodeRoutes.js";
 import warehouseReportRoutes from "./routes/warehouseReportRoutes.js";
+import userManagementRoutes from "./routes/userManagementRoutes.js";
 
 dotenv.config();
 
@@ -51,6 +52,9 @@ app.use("/api/department-requests", departmentRequestRoutes);
 
 // Department account management: administrator only
 app.use("/api/departments", departmentRoutes);
+
+// User management: Super Admin only
+app.use("/api/users", userManagementRoutes);
 
 // Warehouse management: warehouse admin and super admin access
 app.use("/api/warehouse/items", warehouseItemRoutes);

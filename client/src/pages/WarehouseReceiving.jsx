@@ -1,6 +1,16 @@
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import JsBarcode from "jsbarcode";
-import { PackagePlus, Printer, RefreshCw, Search, Plus, X } from "lucide-react";
+import {
+  PackagePlus,
+  Printer,
+  RefreshCw,
+  Search,
+  Plus,
+  X,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import api from "../services/api";
 
 const getList = (response, key) => {
@@ -41,6 +51,90 @@ function BarcodeSticker({ barcode, itemName, itemCode }) {
   );
 }
 
+function Pagination({
+  currentPage,
+  totalPages,
+  onPageChange,
+  itemsPerPage,
+  onItemsPerPageChange,
+  firstItem,
+  lastItem,
+  totalItems,
+}) {
+  const getPageNumbers = () => {
+    const pages = [];
+    const start = Math.max(1, currentPage - 2);
+    const end = Math.min(totalPages, start + 4);
+    const adjustedStart = Math.max(1, end - 4);
+
+    for (let page = adjustedStart; page <= end; page++) {
+      pages.push(page);
+    }
+
+    return pages;
+  };
+
+  return (
+    <div className="pagination-container">
+      <div className="pagination-info">
+        <span>Rows per page:</span>
+        <select
+          value={itemsPerPage}
+          onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
+          className="pagination-select"
+        >
+          {[5, 10, 25, 50, 100].map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </select>
+
+        <span>
+          Showing {firstItem}-{lastItem} of {totalItems} receipts
+        </span>
+      </div>
+
+      <div className="pagination-buttons">
+        <button
+          type="button"
+          className="pagination-button"
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+          aria-label="Previous page"
+        >
+          <ChevronLeft size={16} />
+          Previous
+        </button>
+
+        {getPageNumbers().map((page) => (
+          <button
+            type="button"
+            key={page}
+            className={`pagination-button ${
+              currentPage === page ? "active" : ""
+            }`}
+            onClick={() => onPageChange(page)}
+          >
+            {page}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          className="pagination-button"
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+          aria-label="Next page"
+        >
+          Next
+          <ChevronRight size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function WarehouseReceiving() {
   const [items, setItems] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -55,6 +149,9 @@ export default function WarehouseReceiving() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [latestReceipt, setLatestReceipt] = useState(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const [form, setForm] = useState({
     itemId: "",
@@ -84,7 +181,7 @@ export default function WarehouseReceiving() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Failed to load warehouse receiving data.",
+          "Failed to load warehouse receiving data."
       );
     } finally {
       setLoading(false);
@@ -125,6 +222,36 @@ export default function WarehouseReceiving() {
       );
     });
   }, [receipts, search, fromDate, toDate]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredReceipts.length / itemsPerPage)
+  );
+
+  const paginatedReceipts = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredReceipts.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredReceipts, currentPage, itemsPerPage]);
+
+  const firstItem =
+    filteredReceipts.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
+
+  const lastItem = Math.min(
+    currentPage * itemsPerPage,
+    filteredReceipts.length
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, fromDate, toDate, itemsPerPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const resetForm = () => {
     setForm({
@@ -169,7 +296,9 @@ export default function WarehouseReceiving() {
       });
 
       const data = response.data;
-      const supplier = suppliers.find((entry) => entry.id === form.supplierId);
+      const supplier = suppliers.find(
+        (entry) => entry.id === form.supplierId
+      );
 
       const barcodeList = (data.barcodes || []).map((unit) => ({
         ...unit,
@@ -192,7 +321,9 @@ export default function WarehouseReceiving() {
       resetForm();
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save stock receipt.");
+      setError(
+        err.response?.data?.message || "Failed to save stock receipt."
+      );
     } finally {
       setSaving(false);
     }
@@ -364,6 +495,72 @@ export default function WarehouseReceiving() {
           font-size: 14px;
         }
 
+        .pagination-container {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 15px;
+          flex-wrap: wrap;
+          margin-top: 18px;
+          padding-top: 15px;
+          border-top: 1px solid #e5e7eb;
+        }
+
+        .pagination-info {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          flex-wrap: wrap;
+          color: #6b7280;
+          font-size: 13px;
+        }
+
+        .pagination-select {
+          border: 1px solid #d1d5db;
+          border-radius: 6px;
+          padding: 6px 8px;
+          background: white;
+          color: #374151;
+        }
+
+        .pagination-buttons {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          flex-wrap: wrap;
+        }
+
+        .pagination-button {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          min-width: 34px;
+          min-height: 34px;
+          padding: 6px 9px;
+          border: 1px solid #d1d5db;
+          border-radius: 6px;
+          background: white;
+          color: #374151;
+          cursor: pointer;
+          font-size: 13px;
+        }
+
+        .pagination-button:hover:not(:disabled) {
+          background: #f3f4f6;
+        }
+
+        .pagination-button.active {
+          background: #2563eb;
+          border-color: #2563eb;
+          color: white;
+        }
+
+        .pagination-button:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+
         .modal-overlay {
           position: fixed;
           inset: 0;
@@ -494,6 +691,10 @@ export default function WarehouseReceiving() {
           .barcode-screen-grid {
             grid-template-columns: 1fr;
           }
+
+          .pagination-container {
+            align-items: flex-start;
+          }
         }
 
         @media print {
@@ -560,7 +761,9 @@ export default function WarehouseReceiving() {
         </div>
       </div>
 
-      {error && !showModal && <div className="error-message">{error}</div>}
+      {error && !showModal && (
+        <div className="error-message">{error}</div>
+      )}
 
       {latestReceipt && (
         <div className="latest-receipt">
@@ -667,14 +870,14 @@ export default function WarehouseReceiving() {
                     Loading receiving history...
                   </td>
                 </tr>
-              ) : filteredReceipts.length === 0 ? (
+              ) : paginatedReceipts.length === 0 ? (
                 <tr>
                   <td colSpan="9" className="empty-state">
                     No receiving records found.
                   </td>
                 </tr>
               ) : (
-                filteredReceipts.map((receipt) => (
+                paginatedReceipts.map((receipt) => (
                   <tr key={receipt.id}>
                     <td className="receipt-number">
                       {receipt.receiptNumber || "-"}
@@ -700,9 +903,16 @@ export default function WarehouseReceiving() {
           </table>
         </div>
 
-        <div style={{ marginTop: 14, color: "#6b7280", fontSize: 12 }}>
-          Showing {filteredReceipts.length} of {receipts.length} receipts
-        </div>
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          itemsPerPage={itemsPerPage}
+          onItemsPerPageChange={setItemsPerPage}
+          firstItem={firstItem}
+          lastItem={lastItem}
+          totalItems={filteredReceipts.length}
+        />
       </div>
 
       {showModal && (

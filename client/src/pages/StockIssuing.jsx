@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   AlertCircle,
   CheckCircle,
@@ -9,49 +10,34 @@ import {
   RefreshCw,
   Search,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import api from "../services/api";
 
 const today = new Date().toISOString().split("T")[0];
 
-function formatDate(value) {
+function formatDate(value, language) {
   if (!value) return "-";
 
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-");
-    return `${day}/${month}/${year}`;
+    return language === "zh"
+      ? `${year}/${month}/${day}`
+      : `${day}/${month}/${year}`;
   }
 
   const date = value?.toDate ? value.toDate() : new Date(value);
 
   if (Number.isNaN(date.getTime())) return "-";
 
-  return date.toLocaleDateString();
-}
-
-function getDateValue(value) {
-  if (!value) return null;
-  if (value?.toDate) return value.toDate();
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return new Date(`${value}T00:00:00`);
-  }
-  return new Date(value);
-}
-
-function getStatusClass(status) {
-  switch (status) {
-    case "Issued":
-      return "bg-green-100 text-green-700";
-    case "Partially Issued":
-      return "bg-blue-100 text-blue-700";
-    case "Approved":
-      return "bg-amber-100 text-amber-700";
-    default:
-      return "bg-gray-100 text-gray-700";
-  }
+  return date.toLocaleDateString(language === "zh" ? "zh-CN" : "en-GB");
 }
 
 export default function StockIssuing() {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language?.startsWith("zh") ? "zh" : "en";
+
   const [requests, setRequests] = useState([]);
   const [items, setItems] = useState([]);
   const [records, setRecords] = useState([]);
@@ -68,6 +54,9 @@ export default function StockIssuing() {
 
   const [search, setSearch] = useState("");
   const [selectedRecord, setSelectedRecord] = useState(null);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const selectedRequest = useMemo(
     () => requests.find((request) => request.id === selectedRequestId),
@@ -103,8 +92,8 @@ export default function StockIssuing() {
 
     if (!term) return records;
 
-    return records.filter((record) => {
-      return [
+    return records.filter((record) =>
+      [
         record.issueNumber,
         record.issuedTo,
         record.department,
@@ -112,9 +101,39 @@ export default function StockIssuing() {
         record.purpose,
       ]
         .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(term));
-    });
+        .some((value) => String(value).toLowerCase().includes(term))
+    );
   }, [records, search]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredRecords.length / itemsPerPage)
+  );
+
+  const paginatedRecords = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredRecords.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredRecords, currentPage, itemsPerPage]);
+
+  const firstItem =
+    filteredRecords.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
+
+  const lastItem = Math.min(
+    currentPage * itemsPerPage,
+    filteredRecords.length
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, itemsPerPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   async function loadData() {
     setLoading(true);
@@ -143,7 +162,7 @@ export default function StockIssuing() {
       console.error("Error loading stock issuing data:", err);
       setError(
         err.response?.data?.message ||
-          "Unable to load stock issuing information. Please refresh the page."
+          t("stockIssuing.errors.load")
       );
     } finally {
       setLoading(false);
@@ -161,7 +180,6 @@ export default function StockIssuing() {
     setQuantities({});
 
     const request = requests.find((entry) => entry.id === requestId);
-
     setIssuedTo(request?.requestedBy || "");
   }
 
@@ -174,15 +192,15 @@ export default function StockIssuing() {
 
   function validateIssue() {
     if (!selectedRequest) {
-      return "Please select an approved department request.";
+      return t("stockIssuing.validation.selectRequest");
     }
 
     if (!issueDate) {
-      return "Please select the issue date.";
+      return t("stockIssuing.validation.issueDate");
     }
 
     if (!issuedTo.trim()) {
-      return "Please enter the name of the person receiving the stationery.";
+      return t("stockIssuing.validation.issuedTo");
     }
 
     const selectedLines = (selectedRequest.items || []).filter(
@@ -190,28 +208,37 @@ export default function StockIssuing() {
     );
 
     if (selectedLines.length === 0) {
-      return "Please enter at least one issue quantity.";
+      return t("stockIssuing.validation.quantityRequired");
     }
 
     for (const line of selectedLines) {
       const quantity = Number(quantities[line.itemId]);
       const remaining = Number(line.remainingQuantity || 0);
       const inventoryItem = itemMap.get(line.itemId);
+
       const availableStock =
         Number(inventoryItem?.openingStock || 0) +
         Number(inventoryItem?.receivedIn || 0) -
         Number(inventoryItem?.issuedOut || 0);
 
       if (!Number.isSafeInteger(quantity) || quantity <= 0) {
-        return `Enter a valid whole-number quantity for ${line.itemName}.`;
+        return t("stockIssuing.validation.invalidQuantity", {
+          item: line.itemName,
+        });
       }
 
       if (quantity > remaining) {
-        return `The issue quantity for ${line.itemName} cannot exceed the remaining approved quantity (${remaining}).`;
+        return t("stockIssuing.validation.exceedsRemaining", {
+          item: line.itemName,
+          quantity: remaining,
+        });
       }
 
       if (quantity > availableStock) {
-        return `Insufficient stock for ${line.itemName}. Available stock: ${availableStock}.`;
+        return t("stockIssuing.validation.insufficientStock", {
+          item: line.itemName,
+          quantity: availableStock,
+        });
       }
     }
 
@@ -239,7 +266,7 @@ export default function StockIssuing() {
       }));
 
     const confirmed = window.confirm(
-      "Are you sure you want to issue the selected stationery quantities? Stock will be deducted."
+      t("stockIssuing.confirmIssue")
     );
 
     if (!confirmed) return;
@@ -257,7 +284,11 @@ export default function StockIssuing() {
       const issueNumber = response.data.issueNumber || "";
 
       setSuccess(
-        `Stock issued successfully${issueNumber ? ` (Issue No: ${issueNumber})` : ""}.`
+        t("stockIssuing.success", {
+          issueNumber: issueNumber
+            ? ` (${t("stockIssuing.issueNumber")}: ${issueNumber})`
+            : "",
+        })
       );
 
       setSelectedRequestId("");
@@ -270,7 +301,7 @@ export default function StockIssuing() {
       console.error("Error issuing stock:", err);
       setError(
         err.response?.data?.message ||
-          "Unable to issue stock. Please check the quantities and try again."
+          t("stockIssuing.errors.submit")
       );
     } finally {
       setSubmitting(false);
@@ -283,7 +314,7 @@ export default function StockIssuing() {
     return (
       <div className="flex min-h-64 items-center justify-center">
         <RefreshCw className="mr-2 h-5 w-5 animate-spin" />
-        Loading stock issuing information...
+        {t("stockIssuing.loading")}
       </div>
     );
   }
@@ -291,10 +322,7 @@ export default function StockIssuing() {
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6 px-5 py-6 sm:px-7 lg:px-10">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          
-        </div>
-
+        <div />
         <button
           type="button"
           onClick={loadData}
@@ -302,7 +330,7 @@ export default function StockIssuing() {
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
         >
           <RefreshCw size={16} />
-          Refresh
+          {t("stockIssuing.actions.refresh")}
         </button>
       </div>
 
@@ -324,7 +352,9 @@ export default function StockIssuing() {
         <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Total Issue Records</p>
+              <p className="text-sm text-gray-500">
+                {t("stockIssuing.summary.totalRecords")}
+              </p>
               <p className="mt-1 text-2xl font-bold text-gray-800">
                 {records.length}
               </p>
@@ -338,9 +368,13 @@ export default function StockIssuing() {
         <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">Total Quantity Issued</p>
+              <p className="text-sm text-gray-500">
+                {t("stockIssuing.summary.totalQuantity")}
+              </p>
               <p className="mt-1 text-2xl font-bold text-gray-800">
-                {totalIssuedQuantity.toLocaleString()}
+                {totalIssuedQuantity.toLocaleString(
+                  language === "zh" ? "zh-CN" : "en-GB"
+                )}
               </p>
             </div>
             <div className="rounded-lg bg-green-50 p-3 text-green-600">
@@ -353,17 +387,17 @@ export default function StockIssuing() {
       <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="border-b border-gray-200 p-5">
           <h2 className="text-lg font-semibold text-gray-800">
-            Issue Against Department Request
+            {t("stockIssuing.form.title")}
           </h2>
           <p className="mt-1 text-sm text-gray-500">
-            Select an approved request and enter the quantities being issued now.
+            {t("stockIssuing.form.description")}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 p-5">
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700">
-              Approved Department Request *
+              {t("stockIssuing.form.approvedRequest")} *
             </label>
 
             <select
@@ -371,20 +405,20 @@ export default function StockIssuing() {
               onChange={(event) => handleRequestChange(event.target.value)}
               className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
             >
-              <option value="">Select a request</option>
-
+              <option value="">
+                {t("stockIssuing.form.selectRequest")}
+              </option>
               {requests.map((request) => (
                 <option key={request.id} value={request.id}>
                   {request.requestNumber || request.id} —{" "}
-                  {request.departmentName || "Department"} —{" "}
-                  {request.status}
+                  {request.departmentName || t("stockIssuing.labels.department")} — {request.status}
                 </option>
               ))}
             </select>
 
             {requests.length === 0 && (
               <p className="mt-2 text-sm text-amber-700">
-                There are currently no approved requests with quantities remaining to be issued.
+                {t("stockIssuing.form.noRequests")}
               </p>
             )}
           </div>
@@ -393,28 +427,36 @@ export default function StockIssuing() {
             <>
               <div className="grid grid-cols-1 gap-4 rounded-lg bg-gray-50 p-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                  <p className="text-xs text-gray-500">Department</p>
+                  <p className="text-xs text-gray-500">
+                    {t("stockIssuing.labels.department")}
+                  </p>
                   <p className="mt-1 font-medium text-gray-800">
                     {selectedRequest.departmentName || "-"}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-gray-500">Requested By</p>
+                  <p className="text-xs text-gray-500">
+                    {t("stockIssuing.labels.requestedBy")}
+                  </p>
                   <p className="mt-1 font-medium text-gray-800">
                     {selectedRequest.requestedBy || "-"}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-gray-500">Required Date</p>
+                  <p className="text-xs text-gray-500">
+                    {t("stockIssuing.labels.requiredDate")}
+                  </p>
                   <p className="mt-1 font-medium text-gray-800">
-                    {formatDate(selectedRequest.requiredDate)}
+                    {formatDate(selectedRequest.requiredDate, language)}
                   </p>
                 </div>
 
                 <div className="sm:col-span-2 lg:col-span-3">
-                  <p className="text-xs text-gray-500">Purpose</p>
+                  <p className="text-xs text-gray-500">
+                    {t("stockIssuing.labels.purpose")}
+                  </p>
                   <p className="mt-1 text-sm text-gray-800">
                     {selectedRequest.purpose || "-"}
                   </p>
@@ -424,7 +466,7 @@ export default function StockIssuing() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-sm font-medium text-gray-700">
-                    Issue Date *
+                    {t("stockIssuing.form.issueDate")} *
                   </label>
                   <input
                     type="date"
@@ -436,13 +478,13 @@ export default function StockIssuing() {
 
                 <div>
                   <label className="mb-2 block text-sm font-medium text-gray-700">
-                    Issued To *
+                    {t("stockIssuing.form.issuedTo")} *
                   </label>
                   <input
                     type="text"
                     value={issuedTo}
                     onChange={(event) => setIssuedTo(event.target.value)}
-                    placeholder="Name of person receiving stationery"
+                    placeholder={t("stockIssuing.form.issuedToPlaceholder")}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                   />
                 </div>
@@ -450,30 +492,20 @@ export default function StockIssuing() {
 
               <div>
                 <h3 className="mb-3 font-semibold text-gray-800">
-                  Approved Items and Issue Quantities
+                  {t("stockIssuing.form.approvedItems")}
                 </h3>
 
                 <div className="overflow-x-auto rounded-lg border border-gray-200">
                   <table className="w-full min-w-[760px] text-left text-sm">
                     <thead className="bg-gray-50 text-gray-600">
                       <tr>
-                        <th className="px-4 py-3 font-medium">Item</th>
-                        <th className="px-4 py-3 font-medium">Unit</th>
-                        <th className="px-4 py-3 text-right font-medium">
-                          Approved
-                        </th>
-                        <th className="px-4 py-3 text-right font-medium">
-                          Previously Issued
-                        </th>
-                        <th className="px-4 py-3 text-right font-medium">
-                          Remaining
-                        </th>
-                        <th className="px-4 py-3 text-right font-medium">
-                          Available Stock
-                        </th>
-                        <th className="px-4 py-3 font-medium">
-                          Issue Now
-                        </th>
+                        <th className="px-4 py-3 font-medium">{t("stockIssuing.table.item")}</th>
+                        <th className="px-4 py-3 font-medium">{t("stockIssuing.table.unit")}</th>
+                        <th className="px-4 py-3 text-right font-medium">{t("stockIssuing.table.approved")}</th>
+                        <th className="px-4 py-3 text-right font-medium">{t("stockIssuing.table.previouslyIssued")}</th>
+                        <th className="px-4 py-3 text-right font-medium">{t("stockIssuing.table.remaining")}</th>
+                        <th className="px-4 py-3 text-right font-medium">{t("stockIssuing.table.availableStock")}</th>
+                        <th className="px-4 py-3 font-medium">{t("stockIssuing.table.issueNow")}</th>
                       </tr>
                     </thead>
 
@@ -493,27 +525,21 @@ export default function StockIssuing() {
                             <td className="px-4 py-3 font-medium text-gray-800">
                               {line.itemName}
                             </td>
-
                             <td className="px-4 py-3 text-gray-600">
                               {line.unit || "-"}
                             </td>
-
                             <td className="px-4 py-3 text-right">
                               {line.approvedQuantity ?? 0}
                             </td>
-
                             <td className="px-4 py-3 text-right">
                               {line.issuedQuantity ?? 0}
                             </td>
-
                             <td className="px-4 py-3 text-right font-semibold text-blue-700">
                               {remaining}
                             </td>
-
                             <td className="px-4 py-3 text-right">
                               {availableStock}
                             </td>
-
                             <td className="px-4 py-3">
                               <input
                                 type="number"
@@ -522,10 +548,7 @@ export default function StockIssuing() {
                                 step="1"
                                 value={quantities[line.itemId] ?? ""}
                                 onChange={(event) =>
-                                  handleQuantityChange(
-                                    line.itemId,
-                                    event.target.value
-                                  )
+                                  handleQuantityChange(line.itemId, event.target.value)
                                 }
                                 placeholder="0"
                                 className="w-24 rounded-lg border border-gray-300 px-2 py-2 text-right focus:border-blue-500 focus:outline-none"
@@ -537,11 +560,8 @@ export default function StockIssuing() {
 
                       {selectedRequestItems.length === 0 && (
                         <tr>
-                          <td
-                            colSpan="7"
-                            className="px-4 py-6 text-center text-gray-500"
-                          >
-                            No outstanding items are available for this request.
+                          <td colSpan="7" className="px-4 py-6 text-center text-gray-500">
+                            {t("stockIssuing.form.noOutstandingItems")}
                           </td>
                         </tr>
                       )}
@@ -550,7 +570,7 @@ export default function StockIssuing() {
                 </div>
 
                 <p className="mt-2 text-xs text-gray-500">
-                  You may issue all or part of the remaining approved quantities. Leave an item at zero if it is not being issued now.
+                  {t("stockIssuing.form.quantityHelp")}
                 </p>
               </div>
 
@@ -560,7 +580,7 @@ export default function StockIssuing() {
                   onClick={() => handleRequestChange("")}
                   className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
-                  Clear Selection
+                  {t("stockIssuing.actions.clearSelection")}
                 </button>
 
                 <button
@@ -569,7 +589,9 @@ export default function StockIssuing() {
                   className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <PackageCheck size={17} />
-                  {submitting ? "Issuing Stock..." : "Confirm Stock Issue"}
+                  {submitting
+                    ? t("stockIssuing.actions.issuing")
+                    : t("stockIssuing.actions.confirmIssue")}
                 </button>
               </div>
             </>
@@ -581,10 +603,10 @@ export default function StockIssuing() {
         <div className="flex flex-col justify-between gap-3 border-b border-gray-200 p-5 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-lg font-semibold text-gray-800">
-              Stock Issue History
+              {t("stockIssuing.history.title")}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              Previously recorded stock issues.
+              {t("stockIssuing.history.description")}
             </p>
           </div>
 
@@ -597,7 +619,7 @@ export default function StockIssuing() {
               type="text"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search issue history..."
+              placeholder={t("stockIssuing.history.searchPlaceholder")}
               className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none"
             />
           </div>
@@ -607,19 +629,17 @@ export default function StockIssuing() {
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-gray-50 text-gray-600">
               <tr>
-                <th className="px-5 py-3 font-medium">Issue Number</th>
-                <th className="px-5 py-3 font-medium">Issue Date</th>
-                <th className="px-5 py-3 font-medium">Department</th>
-                <th className="px-5 py-3 font-medium">Issued To</th>
-                <th className="px-5 py-3 text-right font-medium">
-                  Total Quantity
-                </th>
-                <th className="px-5 py-3 text-center font-medium">Details</th>
+                <th className="px-5 py-3 font-medium">{t("stockIssuing.history.issueNumber")}</th>
+                <th className="px-5 py-3 font-medium">{t("stockIssuing.history.issueDate")}</th>
+                <th className="px-5 py-3 font-medium">{t("stockIssuing.labels.department")}</th>
+                <th className="px-5 py-3 font-medium">{t("stockIssuing.labels.issuedTo")}</th>
+                <th className="px-5 py-3 text-right font-medium">{t("stockIssuing.history.totalQuantity")}</th>
+                <th className="px-5 py-3 text-center font-medium">{t("stockIssuing.history.details")}</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-gray-100">
-              {filteredRecords.map((record) => {
+              {paginatedRecords.map((record) => {
                 const totalQuantity = (record.items || []).reduce(
                   (sum, item) => sum + Number(item.quantity || 0),
                   0
@@ -630,23 +650,18 @@ export default function StockIssuing() {
                     <td className="px-5 py-3 font-medium text-gray-800">
                       {record.issueNumber || record.id}
                     </td>
-
                     <td className="px-5 py-3 text-gray-600">
-                      {formatDate(record.issueDate)}
+                      {formatDate(record.issueDate, language)}
                     </td>
-
                     <td className="px-5 py-3 text-gray-600">
                       {record.department || "-"}
                     </td>
-
                     <td className="px-5 py-3 text-gray-600">
                       {record.issuedTo || "-"}
                     </td>
-
                     <td className="px-5 py-3 text-right font-medium">
                       {totalQuantity}
                     </td>
-
                     <td className="px-5 py-3 text-center">
                       <button
                         type="button"
@@ -654,7 +669,7 @@ export default function StockIssuing() {
                         className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-blue-600 hover:bg-blue-50"
                       >
                         <Eye size={16} />
-                        View
+                        {t("stockIssuing.history.view")}
                       </button>
                     </td>
                   </tr>
@@ -663,16 +678,87 @@ export default function StockIssuing() {
 
               {filteredRecords.length === 0 && (
                 <tr>
-                  <td
-                    colSpan="6"
-                    className="px-5 py-10 text-center text-gray-500"
-                  >
-                    No stock issue records found.
+                  <td colSpan="6" className="px-5 py-10 text-center text-gray-500">
+                    {t("stockIssuing.history.noRecords")}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="flex flex-col gap-4 border-t border-gray-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+            <span>{t("stockIssuing.pagination.rowsPerPage")}</span>
+            <select
+              value={itemsPerPage}
+              onChange={(event) => setItemsPerPage(Number(event.target.value))}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+            <span className="sm:ml-2">
+              {t("stockIssuing.pagination.showing", {
+                first: firstItem,
+                last: lastItem,
+                total: filteredRecords.length,
+              })}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+              disabled={currentPage === 1}
+              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft size={16} />
+              {t("stockIssuing.pagination.previous")}
+            </button>
+
+            {Array.from({ length: totalPages }, (_, index) => index + 1)
+              .filter(
+                (page) =>
+                  page === 1 ||
+                  page === totalPages ||
+                  Math.abs(page - currentPage) <= 1
+              )
+              .map((page, index, pages) => (
+                <span key={page} className="flex items-center gap-1">
+                  {index > 0 && pages[index - 1] !== page - 1 && (
+                    <span className="px-1 text-gray-400">...</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(page)}
+                    className={`min-w-9 rounded-lg px-3 py-2 text-sm ${
+                      currentPage === page
+                        ? "bg-blue-600 text-white"
+                        : "border border-gray-300 text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                </span>
+              ))}
+
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentPage((page) => Math.min(totalPages, page + 1))
+              }
+              disabled={currentPage === totalPages}
+              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {t("stockIssuing.pagination.next")}
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
       </section>
 
@@ -682,7 +768,7 @@ export default function StockIssuing() {
             <div className="flex items-center justify-between border-b border-gray-200 p-5">
               <div>
                 <h2 className="text-lg font-semibold text-gray-800">
-                  Stock Issue Details
+                  {t("stockIssuing.details.title")}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
                   {selectedRecord.issueNumber || selectedRecord.id}
@@ -693,7 +779,7 @@ export default function StockIssuing() {
                 type="button"
                 onClick={() => setSelectedRecord(null)}
                 className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                aria-label="Close details"
+                aria-label={t("stockIssuing.actions.closeDetails")}
               >
                 <X size={20} />
               </button>
@@ -701,35 +787,45 @@ export default function StockIssuing() {
 
             <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
               <div>
-                <p className="text-xs text-gray-500">Issue Date</p>
+                <p className="text-xs text-gray-500">
+                  {t("stockIssuing.form.issueDate")}
+                </p>
                 <p className="mt-1 font-medium">
-                  {formatDate(selectedRecord.issueDate)}
+                  {formatDate(selectedRecord.issueDate, language)}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-gray-500">Department</p>
+                <p className="text-xs text-gray-500">
+                  {t("stockIssuing.labels.department")}
+                </p>
                 <p className="mt-1 font-medium">
                   {selectedRecord.department || "-"}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-gray-500">Issued To</p>
+                <p className="text-xs text-gray-500">
+                  {t("stockIssuing.labels.issuedTo")}
+                </p>
                 <p className="mt-1 font-medium">
                   {selectedRecord.issuedTo || "-"}
                 </p>
               </div>
 
               <div>
-                <p className="text-xs text-gray-500">Request ID</p>
+                <p className="text-xs text-gray-500">
+                  {t("stockIssuing.details.requestId")}
+                </p>
                 <p className="mt-1 break-all font-medium">
                   {selectedRecord.requestId || "-"}
                 </p>
               </div>
 
               <div className="sm:col-span-2">
-                <p className="text-xs text-gray-500">Purpose</p>
+                <p className="text-xs text-gray-500">
+                  {t("stockIssuing.labels.purpose")}
+                </p>
                 <p className="mt-1 font-medium">
                   {selectedRecord.purpose || "-"}
                 </p>
@@ -738,18 +834,16 @@ export default function StockIssuing() {
 
             <div className="px-5 pb-5">
               <h3 className="mb-3 font-semibold text-gray-800">
-                Issued Items
+                {t("stockIssuing.details.issuedItems")}
               </h3>
 
               <div className="overflow-x-auto rounded-lg border border-gray-200">
                 <table className="w-full min-w-[420px] text-left text-sm">
                   <thead className="bg-gray-50 text-gray-600">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Item</th>
-                      <th className="px-4 py-3 font-medium">Unit</th>
-                      <th className="px-4 py-3 text-right font-medium">
-                        Quantity
-                      </th>
+                      <th className="px-4 py-3 font-medium">{t("stockIssuing.table.item")}</th>
+                      <th className="px-4 py-3 font-medium">{t("stockIssuing.table.unit")}</th>
+                      <th className="px-4 py-3 text-right font-medium">{t("stockIssuing.details.quantity")}</th>
                     </tr>
                   </thead>
 
@@ -774,7 +868,7 @@ export default function StockIssuing() {
                 onClick={() => setSelectedRecord(null)}
                 className="rounded-lg bg-gray-100 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
               >
-                Close
+                {t("stockIssuing.actions.close")}
               </button>
             </div>
           </div>

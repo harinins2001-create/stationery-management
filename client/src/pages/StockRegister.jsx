@@ -1,5 +1,5 @@
-
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   RefreshCw,
   Search,
@@ -11,6 +11,8 @@ import {
 import api from "../services/api";
 
 function StockRegister() {
+  const { t, i18n } = useTranslation();
+
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +39,7 @@ function StockRegister() {
 
       setError(
         err.response?.data?.message ||
-          "Failed to load stock register. Please try again."
+          t("stockRegister.errors.load")
       );
     } finally {
       setLoading(false);
@@ -85,7 +87,10 @@ function StockRegister() {
   }, [transactions, search, transactionFilter]);
 
   // Current Stock Balances pagination
-  const totalItemsPages = Math.ceil(filteredItems.length / itemsPerPage);
+  const totalItemsPages = Math.max(
+    1,
+    Math.ceil(filteredItems.length / itemsPerPage)
+  );
 
   const itemsStartIndex = (itemsPage - 1) * itemsPerPage;
 
@@ -95,8 +100,9 @@ function StockRegister() {
   );
 
   // Stock Movement History pagination
-  const totalTransactionPages = Math.ceil(
-    filteredTransactions.length / itemsPerPage
+  const totalTransactionPages = Math.max(
+    1,
+    Math.ceil(filteredTransactions.length / itemsPerPage)
   );
 
   const transactionsStartIndex =
@@ -129,6 +135,7 @@ function StockRegister() {
     0
   );
 
+  // Format date according to selected language
   const formatDate = (date) => {
     if (!date) return "-";
 
@@ -136,7 +143,9 @@ function StockRegister() {
 
     if (Number.isNaN(parsedDate.getTime())) return date;
 
-    return parsedDate.toLocaleDateString("en-GB");
+    const locale = i18n.language === "zh" ? "zh-CN" : "en-GB";
+
+    return parsedDate.toLocaleDateString(locale);
   };
 
   // Reusable pagination component
@@ -155,24 +164,27 @@ function StockRegister() {
     return (
       <div className="flex flex-col gap-4 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-gray-500">
-          Showing{" "}
+          {t("stockRegister.pagination.showing")}{" "}
           {totalRecords === 0 ? 0 : startIndex + 1}
-          {" "}to{" "}
+          {" "}{t("stockRegister.pagination.to")}{" "}
           {endIndex}
-          {" "}of {totalRecords} records
+          {" "}{t("stockRegister.pagination.of")} {totalRecords}{" "}
+          {t("stockRegister.pagination.records")}
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setPage((page) => page - 1)}
             disabled={currentPage === 1}
             className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Previous
+            {t("stockRegister.pagination.previous")}
           </button>
 
           {Array.from({ length: totalPages }, (_, index) => (
             <button
+              type="button"
               key={index + 1}
               onClick={() => setPage(index + 1)}
               className={`rounded-lg px-3 py-2 text-sm font-medium ${
@@ -186,13 +198,14 @@ function StockRegister() {
           ))}
 
           <button
+            type="button"
             onClick={() => setPage((page) => page + 1)}
             disabled={
-              currentPage === totalPages || totalPages === 0
+              currentPage === totalPages || totalRecords === 0
             }
             className="rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Next
+            {t("stockRegister.pagination.next")}
           </button>
         </div>
       </div>
@@ -201,31 +214,31 @@ function StockRegister() {
 
   const summaryCards = [
     {
-      title: "Total Items",
+      title: t("stockRegister.summary.totalItems"),
       value: totalItems,
       icon: Package,
       color: "bg-blue-100 text-blue-600",
     },
     {
-      title: "Opening Stock",
+      title: t("stockRegister.summary.openingStock"),
       value: totalOpeningStock,
       icon: Package,
       color: "bg-purple-100 text-purple-600",
     },
     {
-      title: "Total Received",
+      title: t("stockRegister.summary.totalReceived"),
       value: totalReceived,
       icon: ArrowDownToLine,
       color: "bg-green-100 text-green-600",
     },
     {
-      title: "Total Issued",
+      title: t("stockRegister.summary.totalIssued"),
       value: totalIssued,
       icon: ArrowUpFromLine,
       color: "bg-orange-100 text-orange-600",
     },
     {
-      title: "Current Balance",
+      title: t("stockRegister.summary.currentBalance"),
       value: totalBalance,
       icon: History,
       color: "bg-indigo-100 text-indigo-600",
@@ -234,18 +247,18 @@ function StockRegister() {
 
   return (
     <div className="space-y-6 p-6">
-
       {/* PAGE HEADER */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div></div>
 
         <button
+          type="button"
           onClick={fetchStockRegister}
           disabled={loading}
           className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
         >
           <RefreshCw size={17} />
-          Refresh
+          {t("stockRegister.actions.refresh")}
         </button>
       </div>
 
@@ -258,7 +271,7 @@ function StockRegister() {
 
       {loading ? (
         <div className="rounded-lg bg-white p-10 text-center text-gray-500 shadow-sm">
-          Loading stock register...
+          {t("stockRegister.loading")}
         </div>
       ) : (
         <>
@@ -277,6 +290,7 @@ function StockRegister() {
                       <p className="text-sm text-gray-500">
                         {card.title}
                       </p>
+
                       <h2 className="mt-2 text-2xl font-bold text-gray-800">
                         {card.value.toLocaleString()}
                       </h2>
@@ -296,10 +310,11 @@ function StockRegister() {
             <div className="flex flex-col justify-between gap-3 border-b p-5 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-lg font-semibold text-gray-800">
-                  Current Stock Balances
+                  {t("stockRegister.items.title")}
                 </h2>
+
                 <p className="mt-1 text-sm text-gray-500">
-                  Opening stock + received stock - issued stock
+                  {t("stockRegister.items.description")}
                 </p>
               </div>
 
@@ -308,9 +323,10 @@ function StockRegister() {
                   size={18}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                 />
+
                 <input
                   type="text"
-                  placeholder="Search item..."
+                  placeholder={t("stockRegister.items.searchPlaceholder")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="w-full rounded-lg border py-2 pl-10 pr-4 outline-none focus:border-blue-500 sm:w-64"
@@ -322,12 +338,29 @@ function StockRegister() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-gray-50 text-gray-600">
                   <tr>
-                    <th className="px-5 py-3">Item Name</th>
-                    <th className="px-5 py-3">Unit</th>
-                    <th className="px-5 py-3 text-right">Opening Stock</th>
-                    <th className="px-5 py-3 text-right">Received (IN)</th>
-                    <th className="px-5 py-3 text-right">Issued (OUT)</th>
-                    <th className="px-5 py-3 text-right">Current Balance</th>
+                    <th className="px-5 py-3">
+                      {t("stockRegister.items.table.itemName")}
+                    </th>
+
+                    <th className="px-5 py-3">
+                      {t("stockRegister.items.table.unit")}
+                    </th>
+
+                    <th className="px-5 py-3 text-right">
+                      {t("stockRegister.items.table.openingStock")}
+                    </th>
+
+                    <th className="px-5 py-3 text-right">
+                      {t("stockRegister.items.table.received")}
+                    </th>
+
+                    <th className="px-5 py-3 text-right">
+                      {t("stockRegister.items.table.issued")}
+                    </th>
+
+                    <th className="px-5 py-3 text-right">
+                      {t("stockRegister.items.table.currentBalance")}
+                    </th>
                   </tr>
                 </thead>
 
@@ -338,18 +371,23 @@ function StockRegister() {
                         <td className="px-5 py-3 font-medium text-gray-800">
                           {item.name}
                         </td>
+
                         <td className="px-5 py-3 text-gray-600">
                           {item.unit || "-"}
                         </td>
+
                         <td className="px-5 py-3 text-right">
                           {item.openingStock}
                         </td>
+
                         <td className="px-5 py-3 text-right text-green-700">
                           {item.receivedIn}
                         </td>
+
                         <td className="px-5 py-3 text-right text-orange-700">
                           {item.issuedOut}
                         </td>
+
                         <td className="px-5 py-3 text-right font-bold text-gray-800">
                           {item.balance}
                         </td>
@@ -361,7 +399,7 @@ function StockRegister() {
                         colSpan="6"
                         className="px-5 py-8 text-center text-gray-500"
                       >
-                        No inventory items found.
+                        {t("stockRegister.items.noItems")}
                       </td>
                     </tr>
                   )}
@@ -369,7 +407,7 @@ function StockRegister() {
               </table>
             </div>
 
-            {/* Current Stock Balances Pagination */}
+            {/* CURRENT STOCK BALANCES PAGINATION */}
             {renderPagination(
               itemsPage,
               totalItemsPages,
@@ -384,10 +422,11 @@ function StockRegister() {
             <div className="flex flex-col justify-between gap-3 border-b p-5 sm:flex-row sm:items-center">
               <div>
                 <h2 className="text-lg font-semibold text-gray-800">
-                  Stock Movement History
+                  {t("stockRegister.transactions.title")}
                 </h2>
+
                 <p className="mt-1 text-sm text-gray-500">
-                  Records of stock received and issued.
+                  {t("stockRegister.transactions.description")}
                 </p>
               </div>
 
@@ -396,9 +435,17 @@ function StockRegister() {
                 onChange={(e) => setTransactionFilter(e.target.value)}
                 className="rounded-lg border px-3 py-2 outline-none focus:border-blue-500"
               >
-                <option value="All">All Transactions</option>
-                <option value="IN">Stock IN</option>
-                <option value="OUT">Stock OUT</option>
+                <option value="All">
+                  {t("stockRegister.transactions.filters.all")}
+                </option>
+
+                <option value="IN">
+                  {t("stockRegister.transactions.filters.in")}
+                </option>
+
+                <option value="OUT">
+                  {t("stockRegister.transactions.filters.out")}
+                </option>
               </select>
             </div>
 
@@ -406,19 +453,39 @@ function StockRegister() {
               <table className="w-full text-left text-sm">
                 <thead className="bg-gray-50 text-gray-600">
                   <tr>
-                    <th className="px-5 py-3">Date</th>
-                    <th className="px-5 py-3">Item Name</th>
-                    <th className="px-5 py-3">Type</th>
-                    <th className="px-5 py-3 text-right">Quantity</th>
-                    <th className="px-5 py-3">Reference</th>
-                    <th className="px-5 py-3 text-right">Balance After</th>
+                    <th className="px-5 py-3">
+                      {t("stockRegister.transactions.table.date")}
+                    </th>
+
+                    <th className="px-5 py-3">
+                      {t("stockRegister.transactions.table.itemName")}
+                    </th>
+
+                    <th className="px-5 py-3">
+                      {t("stockRegister.transactions.table.type")}
+                    </th>
+
+                    <th className="px-5 py-3 text-right">
+                      {t("stockRegister.transactions.table.quantity")}
+                    </th>
+
+                    <th className="px-5 py-3">
+                      {t("stockRegister.transactions.table.reference")}
+                    </th>
+
+                    <th className="px-5 py-3 text-right">
+                      {t("stockRegister.transactions.table.balanceAfter")}
+                    </th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-gray-100">
                   {currentTransactions.length > 0 ? (
                     currentTransactions.map((transaction) => (
-                      <tr key={transaction.id} className="hover:bg-gray-50">
+                      <tr
+                        key={transaction.id}
+                        className="hover:bg-gray-50"
+                      >
                         <td className="whitespace-nowrap px-5 py-3 text-gray-600">
                           {formatDate(transaction.transactionDate)}
                         </td>
@@ -435,7 +502,9 @@ function StockRegister() {
                                 : "bg-orange-100 text-orange-700"
                             }`}
                           >
-                            {transaction.transactionType}
+                            {transaction.transactionType === "IN"
+                              ? t("stockRegister.transactions.types.in")
+                              : t("stockRegister.transactions.types.out")}
                           </span>
                         </td>
 
@@ -460,7 +529,7 @@ function StockRegister() {
                         colSpan="6"
                         className="px-5 py-8 text-center text-gray-500"
                       >
-                        No stock transactions found.
+                        {t("stockRegister.transactions.noTransactions")}
                       </td>
                     </tr>
                   )}
@@ -468,7 +537,7 @@ function StockRegister() {
               </table>
             </div>
 
-            {/* Stock Movement History Pagination */}
+            {/* STOCK MOVEMENT HISTORY PAGINATION */}
             {renderPagination(
               transactionsPage,
               totalTransactionPages,

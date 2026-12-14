@@ -1,6 +1,12 @@
 
-import React, { useEffect, useState } from "react";
-import { Search, RefreshCw, Printer } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Search,
+  RefreshCw,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import JsBarcode from "jsbarcode";
 import api from "../services/api";
 
@@ -10,6 +16,10 @@ export default function WarehouseBarcodeManagement() {
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const loadBarcodes = async () => {
     try {
@@ -37,6 +47,50 @@ export default function WarehouseBarcodeManagement() {
     loadBarcodes();
   }, [search, status]);
 
+  // Reset to first page when filters or page size change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, status, itemsPerPage]);
+
+  // Pagination calculations
+  const totalPages = Math.max(
+    1,
+    Math.ceil(units.length / itemsPerPage)
+  );
+
+  const paginatedUnits = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return units.slice(startIndex, startIndex + itemsPerPage);
+  }, [units, currentPage, itemsPerPage]);
+
+  const firstItem = units.length === 0
+    ? 0
+    : (currentPage - 1) * itemsPerPage + 1;
+
+  const lastItem = Math.min(
+    currentPage * itemsPerPage,
+    units.length
+  );
+
+  // Keep current page valid if records are removed
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const getPageNumbers = () => {
+    const pages = [];
+    const start = Math.max(1, currentPage - 2);
+    const end = Math.min(totalPages, start + 4);
+
+    for (let page = start; page <= end; page++) {
+      pages.push(page);
+    }
+
+    return pages;
+  };
+
   const printBarcode = (unit) => {
     const canvas = document.createElement("canvas");
 
@@ -56,6 +110,15 @@ export default function WarehouseBarcodeManagement() {
       alert("Please allow pop-ups to print barcode stickers.");
       return;
     }
+
+    const escapeHtml = (value) =>
+      String(value || "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char]);
 
     printWindow.document.write(`
       <!DOCTYPE html>
@@ -92,12 +155,9 @@ export default function WarehouseBarcodeManagement() {
         </head>
         <body>
           <div class="sticker">
-            <div class="item-name">${String(unit.itemName || "").replace(/[&<>"']/g, char => ({
-              "&": "&amp;", "<": "&lt;", ">": "&gt;",
-              '"': "&quot;", "'": "&#39;"
-            })[char])}</div>
+            <div class="item-name">${escapeHtml(unit.itemName)}</div>
             <img src="${image}" />
-            <div>${unit.itemCode || ""}</div>
+            <div>${escapeHtml(unit.itemCode)}</div>
           </div>
           <script>
             window.onload = function () {
@@ -115,22 +175,25 @@ export default function WarehouseBarcodeManagement() {
     <div className="p-6 space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Barcode Management</h1>
-          <p className="text-gray-500">
-            View, search and reprint individual warehouse barcodes.
+          <h1 className="text-2xl font-bold text-gray-800">
+            Barcode Management
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            View, search and print warehouse item barcodes.
           </p>
         </div>
 
         <button
           onClick={loadBarcodes}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 border rounded-lg"
+          className="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50 disabled:opacity-50"
         >
           <RefreshCw size={16} />
           Refresh
         </button>
       </div>
 
+      {/* Search and Status Filter */}
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search
@@ -162,6 +225,7 @@ export default function WarehouseBarcodeManagement() {
         </div>
       )}
 
+      {/* Barcode Table */}
       <div className="bg-white rounded-xl border overflow-hidden">
         <div className="p-4 border-b">
           <h2 className="font-semibold">
@@ -170,59 +234,129 @@ export default function WarehouseBarcodeManagement() {
         </div>
 
         {loading ? (
-          <p className="p-6 text-center">Loading barcode records...</p>
+          <p className="p-6 text-center">
+            Loading barcode records...
+          </p>
         ) : units.length === 0 ? (
           <p className="p-6 text-center text-gray-500">
             No barcode records found.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="p-3 text-left">Barcode</th>
-                  <th className="p-3 text-left">Item Code</th>
-                  <th className="p-3 text-left">Item Name</th>
-                  <th className="p-3 text-left">Receipt No.</th>
-                  <th className="p-3 text-left">Supplier</th>
-                  <th className="p-3 text-left">Status</th>
-                  <th className="p-3 text-center">Action</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {units.map((unit) => (
-                  <tr key={unit.id} className="border-t">
-                    <td className="p-3 font-mono">{unit.barcode}</td>
-                    <td className="p-3">{unit.itemCode}</td>
-                    <td className="p-3">{unit.itemName}</td>
-                    <td className="p-3">{unit.receiptNumber}</td>
-                    <td className="p-3">{unit.supplierName}</td>
-                    <td className="p-3">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs ${
-                          unit.status === "available"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {unit.status}
-                      </span>
-                    </td>
-                    <td className="p-3 text-center">
-                      <button
-                        onClick={() => printBarcode(unit)}
-                        className="inline-flex items-center gap-2 px-3 py-2 border rounded-lg hover:bg-gray-50"
-                      >
-                        <Printer size={15} />
-                        Print
-                      </button>
-                    </td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="p-3 text-left">Barcode</th>
+                    <th className="p-3 text-left">Item Code</th>
+                    <th className="p-3 text-left">Item Name</th>
+                    <th className="p-3 text-left">Receipt No.</th>
+                    <th className="p-3 text-left">Supplier</th>
+                    <th className="p-3 text-left">Status</th>
+                    <th className="p-3 text-center">Action</th>
                   </tr>
+                </thead>
+
+                <tbody>
+                  {paginatedUnits.map((unit) => (
+                    <tr key={unit.id} className="border-t hover:bg-gray-50">
+                      <td className="p-3 font-mono">
+                        {unit.barcode}
+                      </td>
+                      <td className="p-3">{unit.itemCode}</td>
+                      <td className="p-3">{unit.itemName}</td>
+                      <td className="p-3">{unit.receiptNumber}</td>
+                      <td className="p-3">{unit.supplierName}</td>
+                      <td className="p-3">
+                        <span
+                          className={`px-2 py-1 rounded-full text-xs ${
+                            unit.status === "available"
+                              ? "bg-green-100 text-green-700"
+                              : "bg-gray-100 text-gray-700"
+                          }`}
+                        >
+                          {unit.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-center">
+                        <button
+                          onClick={() => printBarcode(unit)}
+                          className="inline-flex items-center gap-2 px-3 py-2 border rounded-lg hover:bg-gray-50"
+                        >
+                          <Printer size={15} />
+                          Print
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-4 p-4 border-t">
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <span>Rows per page:</span>
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) =>
+                    setItemsPerPage(Number(e.target.value))
+                  }
+                  className="border rounded-lg px-2 py-1"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </div>
+
+              <div className="text-sm text-gray-600">
+                Showing {firstItem}–{lastItem} of {units.length} records
+              </div>
+
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() =>
+                    setCurrentPage((page) => Math.max(1, page - 1))
+                  }
+                  disabled={currentPage === 1}
+                  className="p-2 border rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+
+                {getPageNumbers().map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`min-w-9 px-3 py-2 border rounded-lg text-sm ${
+                      currentPage === page
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "hover:bg-gray-50"
+                    }`}
+                  >
+                    {page}
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          </div>
+
+                <button
+                  onClick={() =>
+                    setCurrentPage((page) =>
+                      Math.min(totalPages, page + 1)
+                    )
+                  }
+                  disabled={currentPage === totalPages}
+                  className="p-2 border rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  aria-label="Next page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </div>

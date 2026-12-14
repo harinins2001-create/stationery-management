@@ -1,27 +1,31 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   FileBarChart,
   Download,
   Printer,
   RefreshCw,
-  Search,
   Package,
   ArrowDownToLine,
   ShoppingCart,
   AlertTriangle,
+  FileDown,
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import api from "../services/api";
 
 const REPORT_TYPES = [
-  { value: "stock", label: "Stock Summary", icon: Package },
-  { value: "movement", label: "Stock Movement", icon: ArrowDownToLine },
-  { value: "reorder", label: "Reorder Report", icon: AlertTriangle },
-  { value: "purchase", label: "Purchase Order Report", icon: ShoppingCart },
+  { value: "stock", labelKey: "reports.stockSummary", icon: Package },
+  { value: "movement", labelKey: "reports.stockMovement", icon: ArrowDownToLine },
+  { value: "reorder", labelKey: "reports.reorderReport", icon: AlertTriangle },
+  { value: "purchase", labelKey: "reports.purchaseOrderReport", icon: ShoppingCart },
 ];
 
 const getBalance = (item) => {
   if (item.balance !== undefined) return Number(item.balance || 0);
+
   if (item.currentBalance !== undefined) {
     return Number(item.currentBalance || 0);
   }
@@ -33,34 +37,31 @@ const getBalance = (item) => {
   );
 };
 
-const formatDate = (value) => {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? "-"
-    : date.toLocaleDateString("en-GB");
-};
-
-const getDateValue = (value) => {
-  if (!value) return "";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "";
-
-  return date.toISOString().slice(0, 10);
-};
-
-const currency = (value) =>
-  new Intl.NumberFormat("en-LK", {
-    style: "currency",
-    currency: "LKR",
-    maximumFractionDigits: 2,
-  }).format(Number(value || 0));
-
 function Reports() {
+  const { t, i18n } = useTranslation();
+
+  const dateLocale = i18n.language === "zh" ? "zh-CN" : "en-GB";
+
+  const formatDate = (value) => {
+    if (!value) return "-";
+
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime())
+      ? "-"
+      : date.toLocaleDateString(dateLocale);
+  };
+
+  const getDateValue = (value) => {
+    if (!value) return "";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toISOString().slice(0, 10);
+  };
+
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -106,7 +107,7 @@ function Reports() {
 
       setError(
         err.response?.data?.message ||
-          "Unable to load report data. Please try again."
+          t("reports.loadError")
       );
     } finally {
       setLoading(false);
@@ -191,10 +192,7 @@ function Reports() {
             String(value).toLowerCase().includes(keyword)
           );
 
-      return (
-        matchesSearch &&
-        filterByDate(order.orderDate)
-      );
+      return matchesSearch && filterByDate(order.orderDate);
     });
   }, [orders, search, startDate, endDate]);
 
@@ -202,8 +200,7 @@ function Reports() {
     const keyword = search.trim().toLowerCase();
 
     return stockRows.filter((item) =>
-      !keyword ||
-      item.name?.toLowerCase().includes(keyword)
+      !keyword || item.name?.toLowerCase().includes(keyword)
     );
   }, [stockRows, search]);
 
@@ -211,8 +208,7 @@ function Reports() {
     const keyword = search.trim().toLowerCase();
 
     return reorderRows.filter((item) =>
-      !keyword ||
-      item.name?.toLowerCase().includes(keyword)
+      !keyword || item.name?.toLowerCase().includes(keyword)
     );
   }, [reorderRows, search]);
 
@@ -223,47 +219,55 @@ function Reports() {
     purchase: filteredOrders,
   }[reportType];
 
+  const activeReport = REPORT_TYPES.find(
+    (report) => report.value === reportType
+  );
+
+  const getReportLabel = () => {
+    return activeReport ? t(activeReport.labelKey) : t("reports.report");
+  };
+
   const getColumns = () => {
     switch (reportType) {
       case "stock":
         return [
-          "Item Name",
-          "Unit",
-          "Opening Stock",
-          "Received",
-          "Issued",
-          "Current Balance",
-          "Reorder Level",
+          t("reports.itemName"),
+          t("reports.unit"),
+          t("reports.openingStock"),
+          t("reports.received"),
+          t("reports.issued"),
+          t("reports.currentBalance"),
+          t("reports.reorderLevel"),
         ];
 
       case "movement":
         return [
-          "Date",
-          "Item Name",
-          "Type",
-          "Quantity",
-          "Unit",
-          "Reference",
-          "Issued To / Supplier",
+          t("reports.date"),
+          t("reports.itemName"),
+          t("reports.type"),
+          t("reports.quantity"),
+          t("reports.unit"),
+          t("reports.reference"),
+          t("reports.issuedToSupplier"),
         ];
 
       case "reorder":
         return [
-          "Item Name",
-          "Unit",
-          "Current Stock",
-          "Reorder Level",
-          "Shortage",
-          "Status",
+          t("reports.itemName"),
+          t("reports.unit"),
+          t("reports.currentStock"),
+          t("reports.reorderLevel"),
+          t("reports.shortage"),
+          t("reports.status"),
         ];
 
       case "purchase":
         return [
-          "Order Number",
-          "Order Date",
-          "Supplier",
-          "Status",
-          "Total Amount (LKR)",
+          t("reports.orderNumber"),
+          t("reports.orderDate"),
+          t("reports.supplier"),
+          t("reports.status"),
+          t("reports.totalAmount"),
         ];
 
       default:
@@ -281,7 +285,7 @@ function Reports() {
           row.receivedIn || 0,
           row.issuedOut || 0,
           row.calculatedBalance,
-          row.reorderLevel ?? "Not Set",
+          row.reorderLevel ?? t("reports.notSet"),
         ];
 
       case "movement":
@@ -305,11 +309,13 @@ function Reports() {
             0,
             Number(row.reorderLevel) - row.calculatedBalance
           ),
-          "Reorder Required",
+          t("reports.reorderRequired"),
         ];
 
       case "purchase": {
-        const amount = (row.items || []).reduce(
+        const orderItems = row.items || row.orderItems || [];
+
+        const amount = orderItems.reduce(
           (total, item) =>
             total +
             Number(item.quantity || item.quantityOrdered || 0) *
@@ -322,13 +328,278 @@ function Reports() {
           formatDate(row.orderDate),
           row.supplierName || "",
           row.status || "",
-          amount,
+          amount.toFixed(2),
         ];
       }
 
       default:
         return [];
     }
+  };
+
+  const getFileName = (extension) => {
+    const date = new Date().toISOString().slice(0, 10);
+    return `stationery-${reportType}-report-${date}.${extension}`;
+  };
+
+  // Download selected report as PDF
+  const downloadPDF = () => {
+    try {
+      const doc = new jsPDF({
+        orientation: "landscape",
+        unit: "mm",
+        format: "a4",
+      });
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(18);
+      doc.text(getReportLabel(), 14, 18);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(t("reports.systemName"), 14, 25);
+
+      doc.setFontSize(9);
+      doc.text(
+        `${t("reports.generated")}: ${new Date().toLocaleString(dateLocale)}`,
+        14,
+        32
+      );
+
+      doc.text(
+        `${t("reports.totalRecords")}: ${currentRows.length}`,
+        270,
+        32,
+        { align: "right" }
+      );
+
+      const tableData = currentRows.map((row, index) => [
+        index + 1,
+        ...getRowValues(row).map((value) => String(value ?? "")),
+      ]);
+
+      autoTable(doc, {
+        startY: 38,
+        head: [[t("reports.number"), ...getColumns()]],
+        body: tableData,
+        theme: "grid",
+        margin: { left: 14, right: 14 },
+        styles: {
+          font: "helvetica",
+          fontSize: 8,
+          cellPadding: 3,
+          overflow: "linebreak",
+          valign: "middle",
+        },
+        headStyles: {
+          fillColor: [37, 99, 235],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+        },
+        alternateRowStyles: {
+          fillColor: [245, 247, 250],
+        },
+        didDrawPage: () => {
+          const pageHeight = doc.internal.pageSize.getHeight();
+
+          doc.setFontSize(8);
+          doc.setTextColor(120);
+          doc.text(
+            t("reports.generatedFooter"),
+            14,
+            pageHeight - 8
+          );
+        },
+      });
+
+      doc.save(getFileName("pdf"));
+      setError("");
+    } catch (err) {
+      console.error("PDF download error:", err);
+      setError(t("reports.pdfError"));
+    }
+  };
+
+  // Open A4 print preview
+  const handlePrint = () => {
+    const columns = getColumns();
+
+    const escapeHTML = (value) =>
+      String(value ?? "").replace(/[&<>"']/g, (character) => {
+        const entities = {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        };
+
+        return entities[character];
+      });
+
+    const tableHeaders = columns
+      .map((column) => `<th>${escapeHTML(column)}</th>`)
+      .join("");
+
+    const tableRows = currentRows
+      .map((row, index) => {
+        const values = getRowValues(row);
+
+        return `
+          <tr>
+            <td>${index + 1}</td>
+            ${values
+              .map((value) => `<td>${escapeHTML(value)}</td>`)
+              .join("")}
+          </tr>
+        `;
+      })
+      .join("");
+
+    const printWindow = window.open(
+      "",
+      "_blank",
+      "width=1100,height=750"
+    );
+
+    if (!printWindow) {
+      setError(t("reports.popupError"));
+      return;
+    }
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${escapeHTML(getReportLabel())}</title>
+
+          <style>
+            * {
+              box-sizing: border-box;
+            }
+
+            body {
+              font-family: Arial, sans-serif;
+              color: #1e293b;
+              margin: 0;
+              padding: 15px;
+            }
+
+            h1 {
+              font-size: 22px;
+              margin-bottom: 5px;
+            }
+
+            .subtitle {
+              color: #64748b;
+              font-size: 12px;
+              margin-bottom: 18px;
+            }
+
+            .report-info {
+              display: flex;
+              justify-content: space-between;
+              margin-bottom: 15px;
+              font-size: 11px;
+            }
+
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 10px;
+            }
+
+            th, td {
+              border: 1px solid #cbd5e1;
+              padding: 7px;
+              text-align: left;
+              overflow-wrap: anywhere;
+            }
+
+            th {
+              background: #eaf0f8;
+              font-weight: bold;
+            }
+
+            tbody tr:nth-child(even) {
+              background: #f8fafc;
+            }
+
+            .footer {
+              margin-top: 18px;
+              font-size: 10px;
+              color: #64748b;
+            }
+
+            @page {
+              size: A4 landscape;
+              margin: 12mm;
+            }
+
+            @media print {
+              body {
+                padding: 0;
+              }
+
+              thead {
+                display: table-header-group;
+              }
+
+              tr {
+                page-break-inside: avoid;
+              }
+            }
+          </style>
+        </head>
+
+        <body>
+          <h1>${escapeHTML(getReportLabel())}</h1>
+
+          <p class="subtitle">
+            ${escapeHTML(t("reports.systemName"))}
+          </p>
+
+          <div class="report-info">
+            <span>
+              ${escapeHTML(t("reports.generated"))}: ${escapeHTML(
+                new Date().toLocaleString(dateLocale)
+              )}
+            </span>
+
+            <span>
+              ${escapeHTML(t("reports.totalRecords"))}: ${currentRows.length}
+            </span>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>${escapeHTML(t("reports.number"))}</th>
+                ${tableHeaders}
+              </tr>
+            </thead>
+
+            <tbody>
+              ${tableRows}
+            </tbody>
+          </table>
+
+          <div class="footer">
+            ${escapeHTML(t("reports.generatedFooter"))}
+          </div>
+
+          <script>
+            window.onload = function () {
+              window.focus();
+              window.print();
+            };
+          </script>
+        </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+    setError("");
   };
 
   const exportCSV = () => {
@@ -338,9 +609,11 @@ function Reports() {
       `"${String(value ?? "").replace(/"/g, '""')}"`;
 
     const csvContent = [
-      columns.map(escapeCSV).join(","),
-      ...currentRows.map((row) =>
-        getRowValues(row).map(escapeCSV).join(",")
+      [t("reports.number"), ...columns].map(escapeCSV).join(","),
+      ...currentRows.map((row, index) =>
+        [index + 1, ...getRowValues(row)]
+          .map(escapeCSV)
+          .join(",")
       ),
     ].join("\n");
 
@@ -353,37 +626,47 @@ function Reports() {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = `stationery-${reportType}-report-${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
-
+    link.download = getFileName("csv");
     link.click();
+
     URL.revokeObjectURL(url);
   };
 
-//   const handlePrint = () => {
-//     window.print();
-//   };
-
-  const activeReport = REPORT_TYPES.find(
-    (report) => report.value === reportType
-  );
+  const summaryCards = [
+    {
+      title: t("reports.activeItems"),
+      value: stockRows.length,
+      icon: Package,
+      color: "blue",
+    },
+    {
+      title: t("reports.stockTransactions"),
+      value: transactions.length,
+      icon: ArrowDownToLine,
+      color: "green",
+    },
+    {
+      title: t("reports.reorderAlerts"),
+      value: reorderRows.length,
+      icon: AlertTriangle,
+      color: "orange",
+    },
+    {
+      title: t("reports.purchaseOrders"),
+      value: orders.length,
+      icon: ShoppingCart,
+      color: "purple",
+    },
+  ];
 
   return (
     <div className="w-full space-y-6 px-2 pb-8 sm:px-4">
 
       {/* Page Actions */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          {/* <h2 className="text-lg font-bold text-slate-800">
-            Reports & Analytics
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            View, filter and export your stationery management reports.
-          </p> */}
-        </div>
+        <div />
 
-        <div className="flex flex-wrap gap-2 mt-6">
+        <div className="mt-6 flex flex-wrap gap-2">
           <button
             onClick={() => fetchReportsData(true)}
             disabled={loading || refreshing}
@@ -393,17 +676,26 @@ function Reports() {
               size={16}
               className={refreshing ? "animate-spin" : ""}
             />
-            Refresh
+            {t("reports.refresh")}
           </button>
 
-          {/* <button
+          <button
             onClick={handlePrint}
             disabled={loading || currentRows.length === 0}
             className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             <Printer size={16} />
-            Print
-          </button> */}
+            {t("reports.printPreview")}
+          </button>
+
+          <button
+            onClick={downloadPDF}
+            disabled={loading || currentRows.length === 0}
+            className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            <FileDown size={16} />
+            {t("reports.downloadPDF")}
+          </button>
 
           <button
             onClick={exportCSV}
@@ -411,39 +703,14 @@ function Reports() {
             className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
           >
             <Download size={16} />
-            Export CSV
+            {t("reports.exportCSV")}
           </button>
         </div>
       </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            title: "Active Items",
-            value: stockRows.length,
-            icon: Package,
-            color: "blue",
-          },
-          {
-            title: "Stock Transactions",
-            value: transactions.length,
-            icon: ArrowDownToLine,
-            color: "green",
-          },
-          {
-            title: "Reorder Alerts",
-            value: reorderRows.length,
-            icon: AlertTriangle,
-            color: "orange",
-          },
-          {
-            title: "Purchase Orders",
-            value: orders.length,
-            icon: ShoppingCart,
-            color: "purple",
-          },
-        ].map((card) => {
+        {summaryCards.map((card) => {
           const Icon = card.icon;
 
           const colors = {
@@ -462,6 +729,7 @@ function Reports() {
                 <p className="text-sm font-medium text-slate-500">
                   {card.title}
                 </p>
+
                 <div className={`rounded-lg p-3 ${colors[card.color]}`}>
                   <Icon size={22} />
                 </div>
@@ -479,8 +747,9 @@ function Reports() {
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
           <FileBarChart size={20} className="text-blue-600" />
+
           <h3 className="font-bold text-slate-800">
-            Select Report
+            {t("reports.selectReport")}
           </h3>
         </div>
 
@@ -505,8 +774,9 @@ function Reports() {
                 }`}
               >
                 <Icon size={21} />
+
                 <span className="text-sm font-semibold">
-                  {report.label}
+                  {t(report.labelKey)}
                 </span>
               </button>
             );
@@ -517,20 +787,17 @@ function Reports() {
       {/* Filters */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="relative">
+          <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
-                  Search here
+              {t("reports.searchHere")}
             </label>
-            {/* <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            /> */}
+
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search report..."
-              className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              placeholder={t("reports.searchPlaceholder")}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             />
           </div>
 
@@ -538,8 +805,9 @@ function Reports() {
             <>
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-500">
-                  From Date
+                  {t("reports.fromDate")}
                 </label>
+
                 <input
                   type="date"
                   value={startDate}
@@ -551,8 +819,9 @@ function Reports() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-500">
-                  To Date
+                  {t("reports.toDate")}
                 </label>
+
                 <input
                   type="date"
                   value={endDate}
@@ -571,15 +840,16 @@ function Reports() {
         <div className="flex flex-col justify-between gap-2 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
           <div>
             <h3 className="font-bold text-slate-800">
-              {activeReport?.label}
+              {getReportLabel()}
             </h3>
+
             <p className="mt-1 text-xs text-slate-500">
-              {currentRows.length} records found
+              {t("reports.recordsFound", { count: currentRows.length })}
             </p>
           </div>
 
           <span className="text-xs text-slate-400">
-            Stationery Management System
+            {t("reports.systemName")}
           </span>
         </div>
 
@@ -591,7 +861,7 @@ function Reports() {
 
         {loading ? (
           <div className="p-12 text-center text-sm text-slate-500">
-            Loading report data...
+            {t("reports.loading")}
           </div>
         ) : currentRows.length === 0 ? (
           <div className="p-12 text-center">
@@ -599,11 +869,13 @@ function Reports() {
               size={36}
               className="mx-auto text-slate-300"
             />
+
             <p className="mt-3 font-medium text-slate-600">
-              No records found
+              {t("reports.noRecords")}
             </p>
+
             <p className="mt-1 text-sm text-slate-400">
-              Try changing your search or date filters.
+              {t("reports.noRecordsDescription")}
             </p>
           </div>
         ) : (
@@ -612,7 +884,7 @@ function Reports() {
               <thead className="bg-slate-50">
                 <tr>
                   <th className="px-5 py-4 text-xs font-semibold uppercase text-slate-500">
-                    No.
+                    {t("reports.number")}
                   </th>
 
                   {getColumns().map((column) => (
@@ -649,7 +921,7 @@ function Reports() {
                           <span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700">
                             OUT
                           </span>
-                        ) : value === "Reorder Required" ? (
+                        ) : value === t("reports.reorderRequired") ? (
                           <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
                             {value}
                           </span>
@@ -667,18 +939,15 @@ function Reports() {
 
         {!loading && currentRows.length > 0 && (
           <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500">
-            Showing {currentRows.length} records
+            {t("reports.showingRecords", { count: currentRows.length })}
           </div>
         )}
       </div>
 
       {/* Footer Information */}
       <div className="rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-        Reports are generated from the current inventory, stock transaction
-        and purchase order records stored in your system. Export CSV to open
-        the selected report in Microsoft Excel.
+        {t("reports.footerDescription")}
       </div>
-
     </div>
   );
 }

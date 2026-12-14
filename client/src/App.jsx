@@ -28,6 +28,10 @@ import WarehouseIssuing from "./pages/WarehouseIssuing";
 import WarehouseStock from "./pages/WarehouseStock";
 import WarehouseBarcodeManagement from "./pages/WarehouseBarcodeManagement";
 import WarehouseReports from "./pages/WarehouseReports";
+import WarehouseDashboard from "./pages/WarehouseDashboard";
+
+import UserManagement from "./pages/UserManagement";
+import ChangePassword from "./pages/ChangePassword";
 
 // Temporary warehouse page
 function WarehouseComingSoon() {
@@ -86,6 +90,8 @@ function App() {
 
   const warehouseRoles = ["admin", "superAdmin", "warehouseAdmin"];
 
+  const superAdminRoles = ["admin", "superAdmin"];
+
   return (
     <AuthProvider>
       <BrowserRouter>
@@ -123,8 +129,8 @@ function App() {
             }
           >
             <Route
-              path="/warehouse/dashboard"
-              element={<WarehouseComingSoon />}
+              path="warehouse/dashboard"
+              element={<WarehouseDashboard />}
             />
 
             <Route path="/warehouse/items" element={<WarehouseItems />} />
@@ -151,10 +157,29 @@ function App() {
             <Route path="/warehouse/reports" element={<WarehouseReports />} />
           </Route>
 
+          {/* USER MANAGEMENT - SUPER ADMIN ONLY */}
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={superAdminRoles}>
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/user-management" element={<UserManagement />} />
+          </Route>
+
           {/* DEPARTMENT USERS */}
           <Route
             element={
-              <ProtectedRoute allowedRoles={["department"]}>
+              <ProtectedRoute
+                allowedRoles={[
+                  "department",
+                  "warehouseAdmin",
+                  "stationeryAdmin",
+                  "superAdmin",
+                  "admin",
+                ]}
+              >
                 <DashboardLayout />
               </ProtectedRoute>
             }
@@ -165,6 +190,26 @@ function App() {
             />
 
             <Route path="/my-requests" element={<MyRequests />} />
+          </Route>
+
+          {/* CHANGE PASSWORD - ALL AUTHENTICATED USERS */}
+          <Route
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  "admin",
+                  "superAdmin",
+                  "stationeryAdmin",
+                  "warehouseAdmin",
+                  "department",
+                  "receiptingAdmin",
+                ]}
+              >
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/change-password" element={<ChangePassword />} />
           </Route>
 
           {/* DEFAULT REDIRECT */}

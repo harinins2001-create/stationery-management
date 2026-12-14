@@ -1,0 +1,682 @@
+
+{
+  "app": {
+    "name": "管理系统"
+  },
+  "login": {
+    "title": "欢迎回来",
+    "subtitle": "登录您的账户",
+    "email": "电子邮件地址",
+    "password": "密码",
+    "emailPlaceholder": "请输入您的电子邮件",
+    "passwordPlaceholder": "请输入您的密码",
+    "invalidCredentials": "电子邮件或密码错误，请重试。",
+    "submit": "登录",
+    "loggingIn": "正在登录...",
+    "forgotPassword": "忘记密码？",
+    "language": "语言",
+    "authorizedOnly": "仅限授权用户访问"
+  },
+  "common": {
+    "dashboard": "仪表板",
+    "save": "保存",
+    "cancel": "取消",
+    "edit": "编辑",
+    "delete": "删除",
+    "search": "搜索",
+    "refresh": "刷新",
+    "loading": "加载中...",
+    "actions": "操作",
+    "status": "状态",
+    "active": "启用",
+    "inactive": "停用",
+  "view": "查看",
+  "showing": "显示",
+  "of": "/",
+  "rowsPerPage": "每页行数：",
+  "previous": "上一页",
+  "next": "下一页",
+  "close": "关闭",
+  "saving": "正在保存...",
+  "addItem": "添加商品"
+  },
+  "navigation": {
+    "roles": {
+      "superAdmin": "超级管理员",
+      "stationeryAdmin": "文具管理员",
+      "warehouseAdmin": "仓库管理员",
+      "department": "部门门户",
+      "receiptingAdmin": "收款管理员",
+      "management": "管理门户"
+    },
+    "sections": {
+      "STATIONERY MANAGEMENT": "文具管理",
+      "WAREHOUSE MANAGEMENT": "仓库管理",
+      "DEPARTMENT STATIONERY REQUESTS": "部门文具申请管理",
+      "STATIONERY REQUESTS": "文具申请",
+      "SYSTEM ADMINISTRATION": "系统管理",
+      "ACCOUNT": "账户"
+    },
+    "items": {
+      "Dashboard": "仪表板",
+      "Item Management": "物品管理",
+      "Supplier Management": "供应商管理",
+      "Purchase Orders": "采购订单",
+      "Goods Receiving": "收货管理",
+      "Stock Register": "库存记录",
+      "Stock Issuing": "库存发放",
+      "Reorder Management": "补货管理",
+      "Reports & Analytics": "报表与分析",
+      "Warehouse Dashboard": "仓库仪表板",
+      "Warehouse Items": "仓库物品",
+      "Warehouse Suppliers": "仓库供应商",
+      "Stock Receiving": "库存收货",
+      "Warehouse Stock": "仓库库存",
+      "Barcode Management": "条码管理",
+      "Warehouse Reports": "仓库报表",
+      "Department Requests": "部门申请",
+      "Submit Request": "提交申请",
+      "My Requests": "我的申请",
+      "User Management": "用户管理",
+      "Change Password": "修改密码",
+      "Management System": "管理系统"
+    },
+    "descriptions": {
+      "Dashboard": "查看文具库存和采购概况",
+      "Item Management": "管理文具库存物品",
+      "Supplier Management": "管理文具供应商",
+      "Purchase Orders": "创建和管理采购订单",
+      "Goods Receiving": "记录收到的文具物品",
+      "Stock Register": "查看库存变动和结余",
+      "Stock Issuing": "管理文具发放",
+      "Reorder Management": "监控需要补货的物品",
+      "Reports & Analytics": "查看文具管理报表",
+      "Warehouse Dashboard": "查看总部仓库库存概况",
+      "Warehouse Items": "管理仓库物料",
+      "Warehouse Suppliers": "管理仓库供应商",
+      "Stock Receiving": "记录总部收到的物料",
+      "Warehouse Stock": "查看总部仓库库存结余",
+      "Barcode Management": "管理仓库物品条码",
+      "Warehouse Reports": "查看仓库报表",
+      "Department Requests": "审核部门文具申请",
+      "Submit Request": "提交文具申请",
+      "My Requests": "查看我的申请",
+      "User Management": "创建和管理系统用户及访问权限",
+      "Change Password": "安全地更新账户密码"
+    },
+    "logout": "退出登录",
+    "logoutError": "无法退出登录，请重试。",
+    "version": "版本 1.0",
+    "mobileUnavailable": "移动端导航暂不可用"
+  },
+  "dashboard": {
+    "welcome": "欢迎回来！",
+    "loggedInAs": "当前登录账户",
+    "refresh": "刷新",
+    "refreshing": "正在刷新...",
+    "tryAgain": "重试",
+    "summaryTitle": "概况总览",
+    "liveFigures": "系统实时数据",
+    "cards": {
+      "totalItems": "物品总数",
+      "totalItemsSubtitle": "启用的文具物品",
+      "pendingOrders": "待处理订单",
+      "pendingOrdersSubtitle": "等待全部收货",
+      "lowStock": "低库存物品",
+      "lowStockSubtitle": "库存数量达到或低于补货水平",
+      "issuedThisMonth": "本月发放库存",
+      "issuedThisMonthSubtitle": "发放总数量"
+    },
+    "stockMovement": {
+      "title": "库存变动",
+      "subtitle": "每月库存收货和发放情况",
+      "loading": "正在加载库存变动...",
+      "noData": "暂无库存变动数据",
+      "noDataHint": "库存交易记录将在此处显示。",
+      "received": "库存入库",
+      "issued": "库存出库"
+    },
+    "stockStatus": {
+      "title": "库存状态",
+      "subtitle": "当前库存情况",
+      "loading": "正在加载库存状态...",
+      "noData": "暂无库存状态数据",
+      "noDataHint": "请设置补货水平以查看库存状态。",
+      "sufficient": "库存充足",
+      "low": "库存不足",
+      "out": "缺货"
+    },
+    "errors": {
+      "loadFailed": "无法加载仪表板信息，请重试。"
+    },
+    "footer": "文具管理系统"
+  },
+
+
+"items": {
+  "addNew": "添加新物品",
+  "searchPlaceholder": "搜索文具物品...",
+  "refresh": "刷新",
+  "loading": "正在加载库存物品...",
+  "noItems": "未找到库存物品。",
+  "notSet": "未设置",
+  "summary": {
+    "total": "物品总数",
+    "active": "启用的物品",
+    "inactive": "停用的物品"
+  },
+  "table": {
+    "number": "序号",
+    "name": "物品名称",
+    "unit": "单位",
+    "openingStock": "期初库存",
+    "received": "已收货",
+    "issued": "已发放",
+    "balance": "库存结余",
+    "reorderLevel": "补货水平",
+    "status": "状态",
+    "actions": "操作"
+  },
+  "status": {
+    "active": "启用",
+    "inactive": "停用"
+  },
+  "actions": {
+    "edit": "编辑物品",
+    "delete": "删除物品",
+    "deactivate": "停用物品",
+    "reactivate": "重新启用物品"
+  },
+  "pagination": {
+    "showing": "显示第 {{from}} 至 {{to}} 项，共 {{total}} 项",
+    "previous": "上一页",
+    "next": "下一页"
+  },
+  "form": {
+    "addTitle": "添加新物品",
+    "editTitle": "编辑物品",
+    "name": "物品名称",
+    "namePlaceholder": "请输入物品名称",
+    "unit": "单位",
+    "unitPlaceholder": "例如：个、盒、包",
+    "reorderLevel": "补货水平",
+    "reorderPlaceholder": "如果未设置，请留空",
+    "cancel": "取消",
+    "saving": "正在保存...",
+    "saveChanges": "保存更改",
+    "addItem": "添加物品"
+  },
+  "confirm": {
+    "delete": "确定要删除“{{name}}”吗？",
+    "deactivate": "确定要停用 {{name}} 吗？",
+    "reactivate": "确定要重新启用 {{name}} 吗？"
+  },
+  "messages": {
+    "deleted": "物品已成功删除。"
+  },
+  "errors": {
+    "load": "无法加载库存物品。",
+    "required": "请输入物品名称和单位。",
+    "reorderLevel": "请输入有效的非负补货水平。",
+    "save": "无法保存物品。",
+    "delete": "无法删除此物品。",
+    "status": "无法更改物品状态。"
+  }
+},
+
+
+"suppliers": {
+  "addSupplier": "添加供应商",
+  "listTitle": "供应商列表",
+  "searchPlaceholder": "搜索供应商...",
+  "loading": "正在加载供应商...",
+  "noResults": "未找到供应商",
+  "noResultsHint": "请添加供应商或尝试其他搜索条件。",
+  "summary": {
+    "total": "供应商总数",
+    "active": "启用的供应商",
+    "inactive": "停用的供应商"
+  },
+  "table": {
+    "name": "供应商名称",
+    "contactPerson": "联系人",
+    "phone": "电话号码",
+    "email": "电子邮件",
+    "status": "状态",
+    "actions": "操作"
+  },
+  "status": {
+    "active": "启用",
+    "inactive": "停用"
+  },
+  "actions": {
+    "edit": "编辑供应商",
+    "activate": "启用",
+    "deactivate": "停用",
+    "delete": "删除供应商"
+  },
+  "pagination": {
+    "showing": "显示第 {{from}}–{{to}} 项，共 {{total}} 个供应商",
+    "rows": "每页显示：",
+    "previous": "上一页",
+    "next": "下一页"
+  },
+  "form": {
+    "addTitle": "添加新供应商",
+    "editTitle": "编辑供应商",
+    "name": "供应商名称",
+    "namePlaceholder": "请输入供应商名称",
+    "contactPerson": "联系人",
+    "contactPlaceholder": "请输入联系人姓名",
+    "phone": "电话号码",
+    "phonePlaceholder": "请输入电话号码",
+    "email": "电子邮件地址",
+    "emailPlaceholder": "请输入电子邮件地址",
+    "address": "地址",
+    "addressPlaceholder": "请输入供应商地址",
+    "remarks": "备注",
+    "remarksPlaceholder": "其他备注信息...",
+    "cancel": "取消",
+    "saving": "正在保存...",
+    "update": "更新供应商",
+    "save": "保存供应商"
+  },
+  "confirm": {
+    "activate": "确定要启用此供应商吗？",
+    "deactivate": "确定要停用此供应商吗？",
+    "delete": "确定要删除“{{name}}”吗？"
+  },
+  "messages": {
+    "added": "供应商已成功添加。",
+    "updated": "供应商已成功更新。",
+    "deleted": "供应商已成功删除。"
+  },
+  "errors": {
+    "invalidResponse": "供应商接口未返回有效的供应商列表。",
+    "load": "加载供应商失败。",
+    "nameRequired": "请输入供应商名称。",
+    "save": "保存供应商失败。",
+    "status": "更新供应商状态失败。",
+    "delete": "删除供应商失败。"
+  }
+},
+
+"purchaseOrders": {
+  "title": "采购订单",
+  "subtitle": "管理供应商采购订单。",
+  "create": "创建采购订单",
+  "records": "采购订单记录",
+  "orderCount": "{{count}} 个采购订单",
+  "searchPlaceholder": "搜索采购订单...",
+  "loading": "正在加载采购订单...",
+  "noOrders": "未找到采购订单。",
+  "noOrdersHint": "创建您的第一个采购订单以开始使用。",
+  "table": {
+    "orderNumber": "订单编号",
+    "supplier": "供应商",
+    "orderDate": "订单日期",
+    "totalAmount": "总金额",
+    "status": "状态",
+    "actions": "操作"
+  },
+  "status": {
+    "draft": "草稿",
+    "pending": "待处理",
+    "partiallyReceived": "部分收货",
+    "completed": "已完成",
+    "cancelled": "已取消",
+    "unknown": "未知"
+  },
+  "actions": {
+    "view": "查看",
+    "edit": "编辑",
+    "submit": "提交",
+    "cancel": "取消订单",
+    "removeItem": "移除物品",
+    "refresh": "刷新"
+  },
+  "pagination": {
+    "showing": "显示第 {{from}}–{{to}} 项，共 {{total}} 个采购订单",
+    "rowsPerPage": "每页行数：",
+    "previous": "上一页",
+    "next": "下一页"
+  },
+  "form": {
+    "createTitle": "创建采购订单",
+    "editTitle": "编辑采购订单",
+    "subtitle": "请输入供应商和订单物品详情。",
+    "supplier": "供应商 *",
+    "selectSupplier": "选择供应商",
+    "orderDate": "订单日期 *",
+    "expectedDeliveryDate": "预计交货日期",
+    "orderItems": "订单物品",
+    "item": "物品 *",
+    "selectItem": "选择物品",
+    "quantity": "数量 *",
+    "unitPrice": "单价（LKR）*",
+    "lineTotal": "小计",
+    "total": "采购订单总额",
+    "close": "关闭",
+    "saving": "正在保存...",
+    "update": "更新采购订单",
+    "saveDraft": "保存为草稿"
+  },
+  "view": {
+    "title": "采购订单详情",
+    "supplier": "供应商",
+    "status": "状态",
+    "orderDate": "订单日期",
+    "expectedDeliveryDate": "预计交货日期",
+    "orderedItems": "已订购物品",
+    "item": "物品",
+    "quantity": "数量",
+    "unitPrice": "单价",
+    "total": "总计",
+    "noItems": "未找到订单物品。",
+    "totalAmount": "总金额",
+    "close": "关闭"
+  },
+  "messages": {
+    "created": "采购订单创建成功。",
+    "updated": "采购订单更新成功。",
+    "statusUpdated": "采购订单状态更新成功。",
+    "confirmStatus": "确定要将订单 {{orderNumber}} 的状态更改为 {{status}} 吗？"
+  },
+  "warnings": {
+    "noSuppliers": "未找到启用的供应商。请先添加或启用供应商。",
+    "noItems": "未找到启用的库存物品。请先添加或启用物品。",
+    "draftOnly": "只有草稿状态的采购订单可以编辑。"
+  },
+  "errors": {
+    "load": "无法加载采购订单信息。",
+    "loadDetails": "无法加载采购订单详情。",
+    "save": "无法保存采购订单。请检查浏览器控制台以了解详情。",
+    "status": "无法更新采购订单状态。"
+  }
+},
+
+"goodsReceiving": {
+  "title": "货物接收",
+  "subtitle": "记录已接收的货物并查看接收历史记录。",
+  "recordTitle": "登记收到的货物",
+  "purchaseOrder": "采购订单",
+  "selectPurchaseOrder": "选择采购订单",
+  "receiptDate": "收货日期",
+  "supplier": "供应商",
+  "orderTotal": "订单总额",
+  "receivedItems": "已接收商品",
+  "historyTitle": "货物接收历史记录",
+  "noAvailableOrders": "目前没有待处理或部分接收的采购订单。",
+  "noHistory": "目前没有货物接收记录。",
+  "loading": "正在加载货物接收信息...",
+  "saving": "正在保存...",
+  "save": "保存收货记录",
+  "unknownItem": "所选商品",
+  "table": {
+    "item": "商品",
+    "unit": "单位",
+    "ordered": "订购数量",
+    "previouslyReceived": "之前已接收",
+    "outstanding": "待接收数量",
+    "receiveNow": "本次接收数量"
+  },
+  "history": {
+    "receiptDate": "收货日期",
+    "purchaseOrder": "采购订单",
+    "supplier": "供应商",
+    "itemsReceived": "接收商品数量",
+    "totalQuantity": "接收总数量"
+  },
+  "pagination": {
+    "showing": "显示",
+    "of": "共",
+    "records": "条记录",
+    "rowsPerPage": "每页显示：",
+    "previous": "上一页",
+    "next": "下一页"
+  },
+  "messages": {
+    "saved": "货物接收成功！"
+  },
+  "errors": {
+    "load": "加载货物接收信息失败。",
+    "selectOrder": "请选择采购订单。",
+    "selectDate": "请选择收货日期。",
+    "noItems": "此采购订单没有商品。",
+    "enterQuantity": "请至少输入一个接收数量。",
+    "exceedsOutstanding": "{{itemName}} 的接收数量不能超过待接收数量。",
+    "save": "保存货物接收记录失败。"
+  }
+},
+
+"stockRegister": {
+  "loading": "正在加载库存登记...",
+  "actions": {
+    "refresh": "刷新"
+  },
+  "summary": {
+    "totalItems": "商品总数",
+    "openingStock": "期初库存",
+    "totalReceived": "累计入库",
+    "totalIssued": "累计出库",
+    "currentBalance": "当前库存"
+  },
+  "items": {
+    "title": "当前库存余额",
+    "description": "期初库存 + 入库数量 - 出库数量",
+    "searchPlaceholder": "搜索商品...",
+    "noItems": "未找到库存商品。",
+    "table": {
+      "itemName": "商品名称",
+      "unit": "单位",
+      "openingStock": "期初库存",
+      "received": "入库数量",
+      "issued": "出库数量",
+      "currentBalance": "当前库存"
+    }
+  },
+  "transactions": {
+    "title": "库存变动记录",
+    "description": "库存入库和出库记录。",
+    "noTransactions": "没有找到库存交易记录。",
+    "filters": {
+      "all": "所有交易",
+      "in": "入库",
+      "out": "出库"
+    },
+    "types": {
+      "in": "入库",
+      "out": "出库"
+    },
+    "table": {
+      "date": "日期",
+      "itemName": "商品名称",
+      "type": "类型",
+      "quantity": "数量",
+      "reference": "参考编号",
+      "balanceAfter": "变动后余额"
+    }
+  },
+  "pagination": {
+    "showing": "显示",
+    "to": "至",
+    "of": "共",
+    "records": "条记录",
+    "previous": "上一页",
+    "next": "下一页"
+  },
+  "errors": {
+    "load": "加载库存登记失败，请重试。"
+  }
+},
+
+"stockIssuing": {
+  "loading": "正在加载库存发放信息...",
+  "actions": {
+    "refresh": "刷新",
+    "clearSelection": "清除选择",
+    "issuing": "正在发放库存...",
+    "confirmIssue": "确认发放库存",
+    "close": "关闭",
+    "closeDetails": "关闭详情"
+  },
+  "summary": {
+    "totalRecords": "发放记录总数",
+    "totalQuantity": "发放总数量"
+  },
+  "form": {
+    "title": "根据部门申请发放物品",
+    "description": "选择已批准的申请，并输入本次发放的数量。",
+    "approvedRequest": "已批准的部门申请",
+    "selectRequest": "选择申请",
+    "noRequests": "目前没有剩余数量待发放的已批准申请。",
+    "issueDate": "发放日期",
+    "issuedTo": "领取人",
+    "issuedToPlaceholder": "请输入领取文具人员的姓名",
+    "approvedItems": "已批准物品及发放数量",
+    "noOutstandingItems": "此申请没有可发放的剩余物品。",
+    "quantityHelp": "您可以发放全部或部分剩余的批准数量。如果当前不发放某项物品，请将数量留为零。"
+  },
+  "labels": {
+    "department": "部门",
+    "requestedBy": "申请人",
+    "requiredDate": "需求日期",
+    "purpose": "用途",
+    "issuedTo": "领取人"
+  },
+  "table": {
+    "item": "物品",
+    "unit": "单位",
+    "approved": "批准数量",
+    "previouslyIssued": "之前已发放",
+    "remaining": "剩余数量",
+    "availableStock": "可用库存",
+    "issueNow": "本次发放"
+  },
+  "history": {
+    "title": "库存发放记录",
+    "description": "以前记录的库存发放信息。",
+    "searchPlaceholder": "搜索发放记录...",
+    "issueNumber": "发放编号",
+    "issueDate": "发放日期",
+    "totalQuantity": "总数量",
+    "details": "详情",
+    "view": "查看",
+    "noRecords": "未找到库存发放记录。"
+  },
+  "pagination": {
+    "rowsPerPage": "每页行数：",
+    "showing": "显示第 {{first}}–{{last}} 条，共 {{total}} 条记录",
+    "previous": "上一页",
+    "next": "下一页"
+  },
+  "details": {
+    "title": "库存发放详情",
+    "requestId": "申请编号",
+    "issuedItems": "已发放物品",
+    "quantity": "数量"
+  },
+  "validation": {
+    "selectRequest": "请选择一项已批准的部门申请。",
+    "issueDate": "请选择发放日期。",
+    "issuedTo": "请输入领取文具人员的姓名。",
+    "quantityRequired": "请至少输入一个发放数量。",
+    "invalidQuantity": "请输入 {{item}} 的有效整数数量。",
+    "exceedsRemaining": "{{item}} 的发放数量不能超过批准的剩余数量（{{quantity}}）。",
+    "insufficientStock": "{{item}} 的库存不足。可用库存：{{quantity}}。"
+  },
+  "confirmIssue": "确定要发放所选文具数量吗？库存将会相应扣减。",
+  "success": "库存发放成功{{issueNumber}}。",
+  "issueNumber": "发放编号",
+  "errors": {
+    "load": "无法加载库存发放信息。请刷新页面。",
+    "submit": "无法发放库存。请检查数量后重试。"
+  }
+},
+"reorder": {
+  "refresh": "刷新",
+  "refreshing": "正在刷新...",
+  "itemsRequiringReorder": "需要重新订购的物品",
+  "itemsNeedingReplenishment": "需要补充库存的物品",
+  "outOfStockItems": "缺货物品",
+  "zeroAvailableStock": "当前可用库存为零的物品",
+  "totalShortage": "总缺货数量",
+  "combinedShortage": "低于重新订购水平的总数量",
+  "alertList": "重新订购提醒列表",
+  "alertDescription": "当前库存等于或低于重新订购水平的物品。",
+  "searchPlaceholder": "搜索文具...",
+  "tryAgain": "重试",
+  "loading": "正在加载重新订购信息...",
+  "noAlerts": "没有重新订购提醒",
+  "noMatchingItems": "没有匹配的物品",
+  "noAlertsDescription": "没有启用的物品达到设定的重新订购水平。",
+  "noMatchingDescription": "没有找到符合搜索条件的文具。请尝试其他名称。",
+  "number": "编号",
+  "itemName": "物品名称",
+  "currentStock": "当前库存",
+  "reorderLevel": "重新订购水平",
+  "shortage": "缺货数量",
+  "status": "状态",
+  "reorderRequired": "需要重新订购",
+  "showingItems": "显示 {{filtered}} 条，共 {{total}} 条重新订购记录",
+  "lastUpdated": "数据刷新时更新",
+  "aboutTitle": "关于重新订购提醒",
+  "aboutDescription": "当物品的当前库存等于或低于其重新订购水平时，该物品将显示在此列表中。您可以在物品管理页面设置物品的重新订购水平。使用刷新按钮加载最新库存信息。",
+  "loadError": "加载重新订购物品失败，请重试。"
+},
+"reports": {
+  "stockSummary": "库存汇总",
+  "stockMovement": "库存变动",
+  "reorderReport": "重新订购报告",
+  "purchaseOrderReport": "采购订单报告",
+  "report": "报告",
+  "refresh": "刷新",
+  "printPreview": "打印预览",
+  "downloadPDF": "下载 PDF",
+  "exportCSV": "导出 CSV",
+  "activeItems": "启用的物品",
+  "stockTransactions": "库存交易记录",
+  "reorderAlerts": "重新订购提醒",
+  "purchaseOrders": "采购订单",
+  "selectReport": "选择报告",
+  "searchHere": "搜索",
+  "searchPlaceholder": "搜索报告...",
+  "fromDate": "开始日期",
+  "toDate": "结束日期",
+  "itemName": "物品名称",
+  "unit": "单位",
+  "openingStock": "期初库存",
+  "received": "入库数量",
+  "issued": "出库数量",
+  "currentBalance": "当前结余",
+  "reorderLevel": "重新订购水平",
+  "date": "日期",
+  "type": "类型",
+  "quantity": "数量",
+  "reference": "参考编号",
+  "issuedToSupplier": "领用人 / 供应商",
+  "currentStock": "当前库存",
+  "shortage": "缺货数量",
+  "status": "状态",
+  "orderNumber": "订单编号",
+  "orderDate": "订单日期",
+  "supplier": "供应商",
+  "totalAmount": "总金额（LKR）",
+  "notSet": "未设置",
+  "reorderRequired": "需要重新订购",
+  "number": "编号",
+  "systemName": "文具管理系统",
+  "generated": "生成时间",
+  "totalRecords": "记录总数",
+  "generatedFooter": "文具管理系统 - 生成的报告",
+  "recordsFound": "找到 {{count}} 条记录",
+  "showingRecords": "显示 {{count}} 条记录",
+  "loading": "正在加载报告数据...",
+  "noRecords": "没有找到记录",
+  "noRecordsDescription": "请尝试更改搜索条件或日期筛选。",
+  "footerDescription": "报告根据系统中当前的库存、库存交易记录和采购订单生成。您可以将报告下载为 PDF 或 CSV 文件，也可以打开 A4 打印预览。",
+  "loadError": "无法加载报告数据，请重试。",
+  "pdfError": "无法下载 PDF 文件，请重试。",
+  "popupError": "请允许浏览器弹出窗口，以打开打印预览。"
+}
+}

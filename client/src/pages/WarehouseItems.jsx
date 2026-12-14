@@ -8,6 +8,7 @@ import {
   RefreshCw,
   X,
   Trash2,
+  Power,
 } from "lucide-react";
 import api from "../services/api";
 
@@ -485,11 +486,9 @@ function WarehouseItems() {
                             onClick={() =>
                               handleStatusChange(item)
                             }
-                            className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                            className="rounded-lg p-2 text-orange-600 hover:bg-orange-50"
                           >
-                            {item.isActive === false
-                              ? "Activate"
-                              : "Deactivate"}
+                            <Power size={17} />
                           </button>
 
                           <button

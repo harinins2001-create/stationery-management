@@ -6,6 +6,8 @@ import {
   Search,
   Trash2,
   PackageCheck,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import api from "../services/api";
 
@@ -15,6 +17,78 @@ const getList = (response, key) => {
 };
 
 const today = new Date().toISOString().slice(0, 10);
+
+function Pagination({
+  currentPage,
+  totalPages,
+  onPageChange,
+  itemsPerPage,
+  onItemsPerPageChange,
+  firstItem,
+  lastItem,
+  totalItems,
+}) {
+  const startPage = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+  const endPage = Math.min(totalPages, startPage + 4);
+  const pages = [];
+
+  for (let page = startPage; page <= endPage; page++) {
+    pages.push(page);
+  }
+
+  return (
+    <div className="issue-pagination">
+      <div className="issue-pagination-info">
+        <span>Rows per page:</span>
+        <select
+          value={itemsPerPage}
+          onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
+        >
+          {[5, 10, 25, 50, 100].map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </select>
+
+        <span>
+          Showing {firstItem}-{lastItem} of {totalItems} records
+        </span>
+      </div>
+
+      <div className="issue-pagination-buttons">
+        <button
+          type="button"
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+        >
+          <ChevronLeft size={16} />
+          Previous
+        </button>
+
+        {pages.map((page) => (
+          <button
+            type="button"
+            key={page}
+            className={currentPage === page ? "active" : ""}
+            onClick={() => onPageChange(page)}
+          >
+            {page}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+        >
+          Next
+          <ChevronRight size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function WarehouseIssuing() {
   const [outlets, setOutlets] = useState([]);
@@ -40,6 +114,10 @@ export default function WarehouseIssuing() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
   const selectedItem = items.find((item) => item.id === itemId);
 
   const loadData = async () => {
@@ -47,12 +125,11 @@ export default function WarehouseIssuing() {
     setError("");
 
     try {
-      const [outletResponse, itemResponse, issueResponse] =
-        await Promise.all([
-          api.get("/api/warehouse/outlets"),
-          api.get("/api/warehouse/items"),
-          api.get("/api/warehouse/issuing"),
-        ]);
+      const [outletResponse, itemResponse, issueResponse] = await Promise.all([
+        api.get("/api/warehouse/outlets"),
+        api.get("/api/warehouse/items"),
+        api.get("/api/warehouse/issuing"),
+      ]);
 
       setOutlets(getList(outletResponse, "outlets"));
       setItems(getList(itemResponse, "items"));
@@ -95,9 +172,7 @@ export default function WarehouseIssuing() {
   };
 
   const removeBarcode = (barcode) => {
-    setBarcodes((previous) =>
-      previous.filter((value) => value !== barcode)
-    );
+    setBarcodes((previous) => previous.filter((value) => value !== barcode));
   };
 
   const resetForm = () => {
@@ -122,8 +197,16 @@ export default function WarehouseIssuing() {
       return;
     }
 
-    if (issueMethod === "manual" && (!itemId || Number(quantity) <= 0)) {
-      setError("Please select an item and enter a valid quantity.");
+    if (
+      issueMethod === "manual" &&
+      (!itemId || !Number.isInteger(Number(quantity)) || Number(quantity) <= 0)
+    ) {
+      setError("Please select an item and enter a valid whole-number quantity.");
+      return;
+    }
+
+    if (issueMethod === "manual" && Number(quantity) > Number(selectedItem?.currentStock ?? 0)) {
+      setError("Issued quantity cannot exceed available stock.");
       return;
     }
 
@@ -150,11 +233,7 @@ export default function WarehouseIssuing() {
     setSaving(true);
 
     try {
-      const response = await api.post(
-        "/api/warehouse/issuing",
-        payload
-      );
-
+      const response = await api.post("/api/warehouse/issuing", payload);
       const data = response.data ?? response;
 
       setSuccess(
@@ -164,16 +243,14 @@ export default function WarehouseIssuing() {
       resetForm();
       await loadData();
     } catch (err) {
-      setError(
-        err.response?.data?.message || "Failed to issue stock."
-      );
+      setError(err.response?.data?.message || "Failed to issue stock.");
     } finally {
       setSaving(false);
     }
   };
 
   const filteredIssues = useMemo(() => {
-    const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
 
     return issues.filter((issue) => {
       const searchable = [
@@ -186,10 +263,13 @@ export default function WarehouseIssuing() {
         issue.issueReference,
         issue.remarks,
       ]
+        .filter(Boolean)
         .join(" ")
         .toLowerCase();
 
-      const date = issue.issueDate || "";
+      const date = issue.issueDate
+        ? String(issue.issueDate).slice(0, 10)
+        : "";
 
       return (
         (!term || searchable.includes(term)) &&
@@ -198,6 +278,36 @@ export default function WarehouseIssuing() {
       );
     });
   }, [issues, search, fromDate, toDate]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredIssues.length / itemsPerPage)
+  );
+
+  const paginatedIssues = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredIssues.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredIssues, currentPage, itemsPerPage]);
+
+  const firstItem =
+    filteredIssues.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
+
+  const lastItem = Math.min(
+    currentPage * itemsPerPage,
+    filteredIssues.length
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, fromDate, toDate, itemsPerPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const fieldStyle = {
     width: "100%",
@@ -229,6 +339,75 @@ export default function WarehouseIssuing() {
 
   return (
     <div style={{ padding: "24px", maxWidth: "1400px", margin: "auto" }}>
+      <style>{`
+        .issue-pagination {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 14px;
+          margin-top: 18px;
+          padding-top: 15px;
+          border-top: 1px solid #e5e7eb;
+        }
+
+        .issue-pagination-info {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          flex-wrap: wrap;
+          color: #6b7280;
+          font-size: 13px;
+        }
+
+        .issue-pagination-info select {
+          padding: 6px 8px;
+          border: 1px solid #d1d5db;
+          border-radius: 6px;
+          background: white;
+        }
+
+        .issue-pagination-buttons {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          flex-wrap: wrap;
+        }
+
+        .issue-pagination-buttons button {
+          min-width: 34px;
+          min-height: 34px;
+          padding: 6px 9px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 4px;
+          border: 1px solid #d1d5db;
+          border-radius: 6px;
+          background: white;
+          color: #374151;
+          cursor: pointer;
+          font-size: 13px;
+        }
+
+        .issue-pagination-buttons button.active {
+          background: #2563eb;
+          border-color: #2563eb;
+          color: white;
+        }
+
+        .issue-pagination-buttons button:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+
+        @media (max-width: 650px) {
+          .issue-pagination {
+            align-items: flex-start;
+          }
+        }
+      `}</style>
+
       <div
         style={{
           display: "flex",
@@ -237,31 +416,52 @@ export default function WarehouseIssuing() {
           marginBottom: "20px",
         }}
       >
-        <div>
-          <h2 style={{ margin: 0 }}>Warehouse Stock Issuing</h2>
-          <p style={{ color: "#6b7280", marginBottom: 0 }}>
-            Record stock issued from Head Office to outlets.
-          </p>
-        </div>
+        <div></div>
 
         <button
           type="button"
           onClick={loadData}
           disabled={loading}
-          style={{ ...fieldStyle, width: "auto", cursor: "pointer" }}
+          style={{
+            ...fieldStyle,
+            width: "auto",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "6px",
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
         >
-          <RefreshCw size={15} style={{ verticalAlign: "middle" }} /> Refresh
+          <RefreshCw size={15} />
+          <span>Refresh</span>
         </button>
       </div>
 
       {error && (
-        <div style={{ padding: "12px", background: "#fee2e2", color: "#991b1b", borderRadius: "6px", marginBottom: "15px" }}>
+        <div
+          style={{
+            padding: "12px",
+            background: "#fee2e2",
+            color: "#991b1b",
+            borderRadius: "6px",
+            marginBottom: "15px",
+          }}
+        >
           {error}
         </div>
       )}
 
       {success && (
-        <div style={{ padding: "12px", background: "#dcfce7", color: "#166534", borderRadius: "6px", marginBottom: "15px" }}>
+        <div
+          style={{
+            padding: "12px",
+            background: "#dcfce7",
+            color: "#166534",
+            borderRadius: "6px",
+            marginBottom: "15px",
+          }}
+        >
           {success}
         </div>
       )}
@@ -361,10 +561,12 @@ export default function WarehouseIssuing() {
                   width: "auto",
                   cursor: "pointer",
                   background: issueMethod === "barcode" ? "#dbeafe" : "#fff",
-                  borderColor: issueMethod === "barcode" ? "#2563eb" : "#d1d5db",
+                  borderColor:
+                    issueMethod === "barcode" ? "#2563eb" : "#d1d5db",
                 }}
               >
-                <Barcode size={16} style={{ verticalAlign: "middle" }} /> Barcode Issue
+                <Barcode size={16} style={{ verticalAlign: "middle" }} />{" "}
+                Barcode Issue
               </button>
             </div>
           </div>
@@ -468,7 +670,12 @@ export default function WarehouseIssuing() {
                       type="button"
                       onClick={() => removeBarcode(barcode)}
                       title="Remove barcode"
-                      style={{ border: 0, background: "transparent", cursor: "pointer", color: "#dc2626" }}
+                      style={{
+                        border: 0,
+                        background: "transparent",
+                        cursor: "pointer",
+                        color: "#dc2626",
+                      }}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -557,7 +764,12 @@ export default function WarehouseIssuing() {
             <div style={{ position: "relative" }}>
               <Search
                 size={16}
-                style={{ position: "absolute", left: "10px", top: "12px", color: "#6b7280" }}
+                style={{
+                  position: "absolute",
+                  left: "10px",
+                  top: "12px",
+                  color: "#6b7280",
+                }}
               />
               <input
                 value={search}
@@ -590,7 +802,13 @@ export default function WarehouseIssuing() {
         </div>
 
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "1100px" }}>
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              minWidth: "1100px",
+            }}
+          >
             <thead>
               <tr style={{ background: "#f3f4f6", textAlign: "left" }}>
                 {[
@@ -606,7 +824,13 @@ export default function WarehouseIssuing() {
                   "Remarks",
                   "Method",
                 ].map((heading) => (
-                  <th key={heading} style={{ padding: "11px", borderBottom: "1px solid #e5e7eb" }}>
+                  <th
+                    key={heading}
+                    style={{
+                      padding: "11px",
+                      borderBottom: "1px solid #e5e7eb",
+                    }}
+                  >
                     {heading}
                   </th>
                 ))}
@@ -614,41 +838,68 @@ export default function WarehouseIssuing() {
             </thead>
 
             <tbody>
-              {filteredIssues.map((issue) => (
-                <tr key={issue.id}>
-                  {[
-                    issue.issueNumber,
-                    issue.issueDate,
-                    issue.outletCode,
-                    issue.shopName,
-                    issue.itemCode,
-                    issue.itemName,
-                    issue.quantity,
-                    issue.issuedBy,
-                    issue.issueReference,
-                    issue.remarks,
-                    issue.issueMethod,
-                  ].map((value, index) => (
-                    <td
-                      key={index}
-                      style={{ padding: "11px", borderBottom: "1px solid #e5e7eb" }}
-                    >
-                      {value ?? ""}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-
-              {!loading && filteredIssues.length === 0 && (
+              {loading ? (
                 <tr>
-                  <td colSpan="11" style={{ padding: "25px", textAlign: "center", color: "#6b7280" }}>
+                  <td colSpan="11" style={{ padding: "25px", textAlign: "center" }}>
+                    Loading stock issue history...
+                  </td>
+                </tr>
+              ) : paginatedIssues.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan="11"
+                    style={{
+                      padding: "25px",
+                      textAlign: "center",
+                      color: "#6b7280",
+                    }}
+                  >
                     No stock issue records found.
                   </td>
                 </tr>
+              ) : (
+                paginatedIssues.map((issue) => (
+                  <tr key={issue.id}>
+                    {[
+                      issue.issueNumber,
+                      issue.issueDate,
+                      issue.outletCode,
+                      issue.shopName,
+                      issue.itemCode,
+                      issue.itemName,
+                      issue.quantity,
+                      issue.issuedBy,
+                      issue.issueReference,
+                      issue.remarks,
+                      issue.issueMethod,
+                    ].map((value, index) => (
+                      <td
+                        key={index}
+                        style={{
+                          padding: "11px",
+                          borderBottom: "1px solid #e5e7eb",
+                        }}
+                      >
+                        {value ?? ""}
+                      </td>
+                    ))}
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          itemsPerPage={itemsPerPage}
+          onItemsPerPageChange={setItemsPerPage}
+          firstItem={firstItem}
+          lastItem={lastItem}
+          totalItems={filteredIssues.length}
+        />
       </section>
     </div>
   );

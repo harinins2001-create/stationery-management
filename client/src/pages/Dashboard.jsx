@@ -4,19 +4,16 @@ import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
 import api from "../services/api";
+import { useTranslation } from "react-i18next";
 
 import {
   Package,
   ShoppingCart,
   AlertTriangle,
   ArrowUpFromLine,
-  ArrowDownToLine,
-  ClipboardList,
   Clock,
-  CheckCircle2,
   TrendingUp,
   RefreshCw,
-  Boxes,
   Activity,
 } from "lucide-react";
 
@@ -43,22 +40,9 @@ const COLORS = {
   gray: "#94A3B8",
 };
 
-const formatDate = (dateValue) => {
-  if (!dateValue) return "-";
-
-  const date = new Date(dateValue);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-};
-
 const getStockBalance = (item) => {
   if (item.balance !== undefined) return Number(item.balance || 0);
+
   if (item.currentBalance !== undefined) {
     return Number(item.currentBalance || 0);
   }
@@ -96,11 +80,11 @@ const formatCurrency = (amount) =>
 const getMonthKey = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
-const getMonthLabel = (date) =>
-  date.toLocaleDateString("en-GB", { month: "short" });
-
 function Dashboard() {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+
+  const locale = i18n.language.startsWith("zh") ? "zh-CN" : "en-GB";
 
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
@@ -109,6 +93,8 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  const email = auth.currentUser?.email || "Shared account";
 
   const fetchDashboardData = async (isRefresh = false) => {
     try {
@@ -145,7 +131,7 @@ function Dashboard() {
 
       setError(
         err.response?.data?.message ||
-          "Unable to load dashboard information. Please try again."
+          t("dashboard.errors.loadFailed")
       );
     } finally {
       setLoading(false);
@@ -239,13 +225,15 @@ function Dashboard() {
 
       return {
         key: getMonthKey(date),
-        month: getMonthLabel(date),
+        month: date.toLocaleDateString(locale, { month: "short" }),
         received: 0,
         issued: 0,
       };
     });
 
-    const monthMap = new Map(months.map((month) => [month.key, month]));
+    const monthMap = new Map(
+      months.map((month) => [month.key, month])
+    );
 
     transactions.forEach((transaction) => {
       const date = new Date(transaction.transactionDate);
@@ -266,24 +254,24 @@ function Dashboard() {
     });
 
     return months;
-  }, [transactions]);
+  }, [transactions, locale]);
 
   // Stock status chart
   const stockStatusData = [
     {
-      name: "Sufficient",
+      name: t("dashboard.stockStatus.sufficient"),
       value: sufficientStockItems.length,
       color: COLORS.green,
     },
     {
-      name: "Low Stock",
+      name: t("dashboard.stockStatus.low"),
       value: lowStockItems.filter(
         (item) => item.calculatedBalance > 0
       ).length,
       color: COLORS.orange,
     },
     {
-      name: "Out of Stock",
+      name: t("dashboard.stockStatus.out"),
       value: outOfStockItems.length,
       color: COLORS.red,
     },
@@ -317,30 +305,30 @@ function Dashboard() {
 
   const summaryCards = [
     {
-      title: "Total Items",
+      title: t("dashboard.cards.totalItems"),
       value: activeItems.length,
-      subtitle: "Active stationery items",
+      subtitle: t("dashboard.cards.totalItemsSubtitle"),
       icon: Package,
       color: "blue",
     },
     {
-      title: "Pending Orders",
+      title: t("dashboard.cards.pendingOrders"),
       value: pendingOrders.length,
-      subtitle: "Awaiting full receiving",
+      subtitle: t("dashboard.cards.pendingOrdersSubtitle"),
       icon: ShoppingCart,
       color: "orange",
     },
     {
-      title: "Low Stock Items",
+      title: t("dashboard.cards.lowStock"),
       value: lowStockItems.length,
-      subtitle: "Items at or below reorder level",
+      subtitle: t("dashboard.cards.lowStockSubtitle"),
       icon: AlertTriangle,
       color: "red",
     },
     {
-      title: "Stock Issued This Month",
+      title: t("dashboard.cards.issuedThisMonth"),
       value: currentMonthIssued,
-      subtitle: "Total quantity issued",
+      subtitle: t("dashboard.cards.issuedThisMonthSubtitle"),
       icon: ArrowUpFromLine,
       color: "purple",
     },
@@ -353,8 +341,6 @@ function Dashboard() {
     purple: "bg-purple-50 text-purple-600",
   };
 
-  const email = auth.currentUser?.email || "Shared account";
-
   const handleLogout = async () => {
     await signOut(auth);
     navigate("/", { replace: true });
@@ -364,27 +350,22 @@ function Dashboard() {
     <div className="min-h-screen w-full bg-slate-100">
       <main className="min-w-0 flex-1">
         <div className="mx-auto w-full max-w-[1800px] space-y-7 px-5 py-6 sm:px-7 lg:px-10">
-
           {/* Welcome and Refresh */}
           <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <h2 className="text-2xl font-bold text-slate-800">
-                Welcome Back!
+              <h2 className="text-xl text-slate-800">
+                {t("dashboard.welcome")}
               </h2>
 
-              <p className="mt-1 text-sm text-slate-500">
-                Here's an overview of your stationery management system.
-              </p>
-
               <p className="mt-1 text-xs text-slate-400">
-                Logged in as: {email}
+                {t("dashboard.loggedInAs")}: {email}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm text-slate-600 shadow-sm">
                 <Clock size={17} className="text-blue-600" />
-                {new Date().toLocaleDateString("en-GB", {
+                {new Date().toLocaleDateString(locale, {
                   day: "2-digit",
                   month: "short",
                   year: "numeric",
@@ -401,7 +382,9 @@ function Dashboard() {
                   size={16}
                   className={refreshing ? "animate-spin" : ""}
                 />
-                {refreshing ? "Refreshing..." : "Refresh"}
+                {refreshing
+                  ? t("dashboard.refreshing")
+                  : t("dashboard.refresh")}
               </button>
             </div>
           </section>
@@ -416,38 +399,20 @@ function Dashboard() {
                 onClick={() => fetchDashboardData(true)}
                 className="text-sm font-semibold text-red-700 hover:underline"
               >
-                Try Again
+                {t("dashboard.tryAgain")}
               </button>
             </div>
           )}
-
-          {/* Import Notice */}
-          <section className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 p-5 sm:flex-row sm:items-center">
-            <div className="rounded-lg bg-white p-3 text-blue-600">
-              <Boxes size={25} />
-            </div>
-
-            <div>
-              <h3 className="font-semibold text-blue-900">
-                Your stationery dashboard is connected
-              </h3>
-
-              <p className="mt-1 text-sm text-blue-700">
-                Inventory, stock movements and purchase order information
-                are loaded from your system.
-              </p>
-            </div>
-          </section>
 
           {/* Summary Cards */}
           <section>
             <div className="mb-4 flex items-center justify-between">
               <h3 className="font-bold text-slate-800">
-                Summary Overview
+                {t("dashboard.summaryTitle")}
               </h3>
 
               <span className="text-xs text-slate-400">
-                Live system figures
+                {t("dashboard.liveFigures")}
               </span>
             </div>
 
@@ -473,7 +438,9 @@ function Dashboard() {
                     </div>
 
                     <h3 className="mt-4 text-3xl font-bold text-slate-800">
-                      {loading ? "..." : card.value.toLocaleString()}
+                      {loading
+                        ? "..."
+                        : card.value.toLocaleString(locale)}
                     </h3>
 
                     <p className="mt-2 text-xs text-slate-400">
@@ -487,17 +454,16 @@ function Dashboard() {
 
           {/* Charts */}
           <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-
             {/* Stock Movement */}
             <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 xl:col-span-2">
               <div className="mb-6 flex items-center justify-between">
                 <div>
                   <h3 className="font-bold text-slate-800">
-                    Stock Movement
+                    {t("dashboard.stockMovement.title")}
                   </h3>
 
                   <p className="mt-1 text-xs text-slate-500">
-                    Monthly stock received and issued
+                    {t("dashboard.stockMovement.subtitle")}
                   </p>
                 </div>
 
@@ -506,16 +472,16 @@ function Dashboard() {
 
               {loading ? (
                 <div className="flex h-72 items-center justify-center text-sm text-slate-400">
-                  Loading stock movement...
+                  {t("dashboard.stockMovement.loading")}
                 </div>
               ) : transactions.length === 0 ? (
                 <div className="flex h-72 flex-col items-center justify-center text-center">
                   <Activity size={34} className="text-slate-300" />
                   <p className="mt-3 text-sm font-medium text-slate-600">
-                    No stock movement data available
+                    {t("dashboard.stockMovement.noData")}
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Stock transactions will appear here.
+                    {t("dashboard.stockMovement.noDataHint")}
                   </p>
                 </div>
               ) : (
@@ -544,14 +510,14 @@ function Dashboard() {
 
                     <Bar
                       dataKey="received"
-                      name="Stock IN"
+                      name={t("dashboard.stockMovement.received")}
                       fill={COLORS.green}
                       radius={[5, 5, 0, 0]}
                     />
 
                     <Bar
                       dataKey="issued"
-                      name="Stock OUT"
+                      name={t("dashboard.stockMovement.issued")}
                       fill={COLORS.orange}
                       radius={[5, 5, 0, 0]}
                     />
@@ -563,25 +529,25 @@ function Dashboard() {
             {/* Stock Status */}
             <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
               <h3 className="font-bold text-slate-800">
-                Stock Status
+                {t("dashboard.stockStatus.title")}
               </h3>
 
               <p className="mt-1 text-xs text-slate-500">
-                Current inventory condition
+                {t("dashboard.stockStatus.subtitle")}
               </p>
 
               {loading ? (
                 <div className="flex h-72 items-center justify-center text-sm text-slate-400">
-                  Loading stock status...
+                  {t("dashboard.stockStatus.loading")}
                 </div>
               ) : stockStatusData.length === 0 ? (
                 <div className="flex h-72 flex-col items-center justify-center text-center">
                   <Package size={34} className="text-slate-300" />
                   <p className="mt-3 text-sm font-medium text-slate-600">
-                    No stock status data
+                    {t("dashboard.stockStatus.noData")}
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Configure reorder levels to see stock status.
+                    {t("dashboard.stockStatus.noDataHint")}
                   </p>
                 </div>
               ) : (
@@ -637,204 +603,10 @@ function Dashboard() {
             </div>
           </section>
 
-          {/* Recent Transactions and Purchase Orders */}
-          <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-
-            {/* Recent Transactions */}
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-100 p-5">
-                <div>
-                  <h3 className="font-bold text-slate-800">
-                    Recent Stock Transactions
-                  </h3>
-
-                  <p className="mt-1 text-xs text-slate-500">
-                    Latest stock IN and OUT activities
-                  </p>
-                </div>
-
-                <ClipboardList className="text-blue-600" size={22} />
-              </div>
-
-              {loading ? (
-                <div className="p-10 text-center text-sm text-slate-400">
-                  Loading transactions...
-                </div>
-              ) : recentTransactions.length === 0 ? (
-                <div className="p-10 text-center">
-                  <ClipboardList
-                    size={32}
-                    className="mx-auto text-slate-300"
-                  />
-                  <p className="mt-3 text-sm font-medium text-slate-600">
-                    No transactions to display
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Stock movements will appear here.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {recentTransactions.map((transaction, index) => {
-                    const isIn = transaction.transactionType === "IN";
-
-                    return (
-                      <div
-                        key={transaction.id || index}
-                        className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-slate-50"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div
-                            className={`rounded-lg p-2 ${
-                              isIn
-                                ? "bg-green-50 text-green-600"
-                                : "bg-orange-50 text-orange-600"
-                            }`}
-                          >
-                            {isIn ? (
-                              <ArrowDownToLine size={19} />
-                            ) : (
-                              <ArrowUpFromLine size={19} />
-                            )}
-                          </div>
-
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-700">
-                              {transaction.itemName || "Stationery item"}
-                            </p>
-
-                            <p className="mt-1 text-xs text-slate-400">
-                              {formatDate(transaction.transactionDate)}
-                              {" · "}
-                              {transaction.referenceType || "Stock Movement"}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 text-right">
-                          <p
-                            className={`text-sm font-bold ${
-                              isIn ? "text-green-600" : "text-orange-600"
-                            }`}
-                          >
-                            {isIn ? "+" : "-"}
-                            {transaction.quantity}
-                          </p>
-
-                          <p className="text-xs text-slate-400">
-                            {transaction.unit || ""}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="border-t border-slate-100 p-4 text-center">
-                <button
-                  type="button"
-                  onClick={() => navigate("/stock-register")}
-                  className="text-sm font-semibold text-blue-600 hover:text-blue-700"
-                >
-                  View Stock Register
-                </button>
-              </div>
-            </div>
-
-            {/* Purchase Orders */}
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="flex items-center justify-between border-b border-slate-100 p-5">
-                <div>
-                  <h3 className="font-bold text-slate-800">
-                    Purchase Order Overview
-                  </h3>
-
-                  <p className="mt-1 text-xs text-slate-500">
-                    Latest purchase and receiving activity
-                  </p>
-                </div>
-
-                <ShoppingCart className="text-blue-600" size={22} />
-              </div>
-
-              {loading ? (
-                <div className="p-10 text-center text-sm text-slate-400">
-                  Loading purchase orders...
-                </div>
-              ) : recentOrders.length === 0 ? (
-                <div className="p-10 text-center">
-                  <CheckCircle2
-                    size={32}
-                    className="mx-auto text-slate-300"
-                  />
-                  <p className="mt-3 text-sm font-medium text-slate-600">
-                    No purchase orders available
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Your purchase orders will appear here.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {recentOrders.map((order, index) => (
-                    <div
-                      key={order.id || order.orderNumber || index}
-                      className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-slate-50"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-700">
-                          {order.orderNumber || "Purchase Order"}
-                        </p>
-
-                        <p className="mt-1 text-xs text-slate-400">
-                          {order.supplierName || "Supplier not specified"}
-                          {" · "}
-                          {formatDate(order.orderDate)}
-                        </p>
-                      </div>
-
-                      <div className="shrink-0 text-right">
-                        <p className="text-sm font-semibold text-slate-700">
-                          {formatCurrency(getOrderAmount(order))}
-                        </p>
-
-                        <span
-                          className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                            order.status === "Completed"
-                              ? "bg-green-50 text-green-700"
-                              : order.status === "Cancelled"
-                                ? "bg-red-50 text-red-700"
-                                : order.status === "Draft"
-                                  ? "bg-slate-100 text-slate-600"
-                                  : "bg-orange-50 text-orange-700"
-                          }`}
-                        >
-                          {order.status || "Unknown"}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="border-t border-slate-100 p-4 text-center">
-                <button
-                  type="button"
-                  onClick={() => navigate("/purchase-orders")}
-                  className="text-sm font-semibold text-blue-600 hover:text-blue-700"
-                >
-                  View Purchase Orders
-                </button>
-              </div>
-            </div>
-          </section>
-
           {/* Footer */}
           <footer className="border-t border-slate-200 py-5 text-center text-xs text-slate-400">
-            Stationery Management System © {new Date().getFullYear()}
+            {t("dashboard.footer")} © {new Date().getFullYear()}
           </footer>
-
         </div>
       </main>
     </div>

@@ -8,8 +8,10 @@ import {
   RefreshCw,
   X,
   Trash2,
+  Power,
 } from "lucide-react";
 import api from "../services/api";
+import { useTranslation } from "react-i18next";
 
 const emptyForm = {
   name: "",
@@ -18,6 +20,8 @@ const emptyForm = {
 };
 
 function Items() {
+  const { t } = useTranslation();
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -42,7 +46,7 @@ function Items() {
       setItems(response.data.items || []);
     } catch (err) {
       setError(
-        err.response?.data?.message || "Unable to load inventory items."
+        err.response?.data?.message || t("items.errors.load")
       );
     } finally {
       setLoading(false);
@@ -112,7 +116,7 @@ function Items() {
     setFormError("");
 
     if (!form.name.trim() || !form.unit.trim()) {
-      setFormError("Please enter an item name and unit.");
+      setFormError(t("items.errors.required"));
       return;
     }
 
@@ -123,7 +127,7 @@ function Items() {
       reorderLevel !== null &&
       (!Number.isFinite(reorderLevel) || reorderLevel < 0)
     ) {
-      setFormError("Enter a valid non-negative reorder level.");
+      setFormError(t("items.errors.reorderLevel"));
       return;
     }
 
@@ -146,7 +150,7 @@ function Items() {
       await fetchItems();
     } catch (err) {
       setFormError(
-        err.response?.data?.message || "Unable to save the item."
+        err.response?.data?.message || t("items.errors.save")
       );
     } finally {
       setSaving(false);
@@ -155,7 +159,7 @@ function Items() {
 
   const handleDelete = async (item) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${item.name}"?`
+      t("items.confirm.delete", { name: item.name })
     );
 
     if (!confirmed) return;
@@ -165,10 +169,10 @@ function Items() {
 
       await fetchItems();
 
-      alert("Item deleted successfully.");
+      alert(t("items.messages.deleted"));
     } catch (err) {
       alert(
-        err.response?.data?.message || "Unable to delete this item."
+        err.response?.data?.message || t("items.errors.delete")
       );
     }
   };
@@ -177,8 +181,8 @@ function Items() {
     const isActive = item.isActive === false;
 
     const message = isActive
-      ? `Reactivate ${item.name}?`
-      : `Deactivate ${item.name}?`;
+      ? t("items.confirm.reactivate", { name: item.name })
+      : t("items.confirm.deactivate", { name: item.name });
 
     if (!window.confirm(message)) return;
 
@@ -190,7 +194,7 @@ function Items() {
       await fetchItems();
     } catch (err) {
       setError(
-        err.response?.data?.message || "Unable to change item status."
+        err.response?.data?.message || t("items.errors.status")
       );
     }
   };
@@ -201,16 +205,14 @@ function Items() {
 
         {/* Page heading */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            
-          </div>
+          <div></div>
 
           <button
             onClick={openAddForm}
             className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700"
           >
             <Plus size={18} />
-            Add New Item
+            {t("items.addNew")}
           </button>
         </div>
 
@@ -222,7 +224,9 @@ function Items() {
                 <Package size={22} />
               </div>
               <div>
-                <p className="text-sm text-slate-500">Total Items</p>
+                <p className="text-sm text-slate-500">
+                  {t("items.summary.total")}
+                </p>
                 <h2 className="text-2xl font-bold text-slate-800">
                   {items.length}
                 </h2>
@@ -231,14 +235,18 @@ function Items() {
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-sm text-slate-500">Active Items</p>
+            <p className="text-sm text-slate-500">
+              {t("items.summary.active")}
+            </p>
             <h2 className="mt-2 text-2xl font-bold text-green-600">
               {items.filter((item) => item.isActive !== false).length}
             </h2>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-sm text-slate-500">Inactive Items</p>
+            <p className="text-sm text-slate-500">
+              {t("items.summary.inactive")}
+            </p>
             <h2 className="mt-2 text-2xl font-bold text-slate-500">
               {items.filter((item) => item.isActive === false).length}
             </h2>
@@ -254,7 +262,7 @@ function Items() {
             />
             <input
               type="text"
-              placeholder="Search stationery items..."
+              placeholder={t("items.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-4 outline-none focus:border-blue-500"
@@ -266,7 +274,7 @@ function Items() {
             className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-600 hover:bg-slate-100"
           >
             <RefreshCw size={17} />
-            Refresh
+            {t("items.refresh")}
           </button>
         </div>
 
@@ -283,16 +291,16 @@ function Items() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-100 text-slate-600">
                 <tr>
-                  <th className="px-5 py-4">No.</th>
-                  <th className="px-5 py-4">Item Name</th>
-                  <th className="px-5 py-4">Unit</th>
-                  <th className="px-5 py-4">Opening Stock</th>
-                  <th className="px-5 py-4">Received</th>
-                  <th className="px-5 py-4">Issued</th>
-                  <th className="px-5 py-4">Balance</th>
-                  <th className="px-5 py-4">Reorder Level</th>
-                  <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4">Actions</th>
+                  <th className="px-5 py-4">{t("items.table.number")}</th>
+                  <th className="px-5 py-4">{t("items.table.name")}</th>
+                  <th className="px-5 py-4">{t("items.table.unit")}</th>
+                  <th className="px-5 py-4">{t("items.table.openingStock")}</th>
+                  <th className="px-5 py-4">{t("items.table.received")}</th>
+                  <th className="px-5 py-4">{t("items.table.issued")}</th>
+                  <th className="px-5 py-4">{t("items.table.balance")}</th>
+                  <th className="px-5 py-4">{t("items.table.reorderLevel")}</th>
+                  <th className="px-5 py-4">{t("items.table.status")}</th>
+                  <th className="px-5 py-4">{t("items.table.actions")}</th>
                 </tr>
               </thead>
 
@@ -303,7 +311,7 @@ function Items() {
                       colSpan="10"
                       className="px-5 py-12 text-center text-slate-500"
                     >
-                      Loading inventory items...
+                      {t("items.loading")}
                     </td>
                   </tr>
                 ) : filteredItems.length === 0 ? (
@@ -312,7 +320,7 @@ function Items() {
                       colSpan="10"
                       className="px-5 py-12 text-center text-slate-500"
                     >
-                      No inventory items found.
+                      {t("items.noItems")}
                     </td>
                   </tr>
                 ) : (
@@ -347,7 +355,7 @@ function Items() {
                       </td>
 
                       <td className="px-5 py-4 text-slate-600">
-                        {item.reorderLevel ?? "Not set"}
+                        {item.reorderLevel ?? t("items.notSet")}
                       </td>
 
                       <td className="px-5 py-4">
@@ -358,7 +366,9 @@ function Items() {
                               : "bg-green-100 text-green-700"
                           }`}
                         >
-                          {item.isActive === false ? "Inactive" : "Active"}
+                          {item.isActive === false
+                            ? t("items.status.inactive")
+                            : t("items.status.active")}
                         </span>
                       </td>
 
@@ -366,7 +376,7 @@ function Items() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => openEditForm(item)}
-                            title="Edit item"
+                            title={t("items.actions.edit")}
                             className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
                           >
                             <Pencil size={17} />
@@ -376,19 +386,17 @@ function Items() {
                             onClick={() => handleStatusChange(item)}
                             title={
                               item.isActive === false
-                                ? "Reactivate item"
-                                : "Deactivate item"
+                                ? t("items.actions.reactivate")
+                                : t("items.actions.deactivate")
                             }
-                            className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                            className="rounded-lg p-2 text-orange-600 hover:bg-orange-50"
                           >
-                            {item.isActive === false
-                              ? "Activate"
-                              : "Deactivate"}
+                            <Power size={17} />
                           </button>
 
                           <button
                             onClick={() => handleDelete(item)}
-                            title="Delete item"
+                            title={t("items.actions.delete")}
                             className="rounded-lg p-2 text-red-600 hover:bg-red-50"
                           >
                             <Trash2 size={17} />
@@ -405,11 +413,11 @@ function Items() {
           {/* Pagination */}
           <div className="flex flex-col gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500">
-              Showing{" "}
-              {filteredItems.length === 0 ? 0 : startIndex + 1}
-              {" "}to{" "}
-              {Math.min(endIndex, filteredItems.length)}
-              {" "}of {filteredItems.length} items
+              {t("items.pagination.showing", {
+                from: filteredItems.length === 0 ? 0 : startIndex + 1,
+                to: Math.min(endIndex, filteredItems.length),
+                total: filteredItems.length,
+              })}
             </p>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -418,7 +426,7 @@ function Items() {
                 disabled={currentPage === 1}
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Previous
+                {t("items.pagination.previous")}
               </button>
 
               {Array.from({ length: totalPages }, (_, index) => (
@@ -442,7 +450,7 @@ function Items() {
                 }
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Next
+                {t("items.pagination.next")}
               </button>
             </div>
           </div>
@@ -454,7 +462,9 @@ function Items() {
             <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="text-xl font-bold text-slate-800">
-                  {editingItem ? "Edit Item" : "Add New Item"}
+                  {editingItem
+                    ? t("items.form.editTitle")
+                    : t("items.form.addTitle")}
                 </h2>
 
                 <button
@@ -468,7 +478,7 @@ function Items() {
               <form onSubmit={handleSubmit}>
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Item Name
+                    {t("items.form.name")}
                   </label>
                   <input
                     type="text"
@@ -476,7 +486,7 @@ function Items() {
                     onChange={(e) =>
                       setForm({ ...form, name: e.target.value })
                     }
-                    placeholder="Enter item name"
+                    placeholder={t("items.form.namePlaceholder")}
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                     required
                   />
@@ -484,7 +494,7 @@ function Items() {
 
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Unit
+                    {t("items.form.unit")}
                   </label>
                   <input
                     type="text"
@@ -492,7 +502,7 @@ function Items() {
                     onChange={(e) =>
                       setForm({ ...form, unit: e.target.value })
                     }
-                    placeholder="e.g. Nos, Box, Pack"
+                    placeholder={t("items.form.unitPlaceholder")}
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                     required
                   />
@@ -500,7 +510,7 @@ function Items() {
 
                 <div className="mb-5">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Reorder Level
+                    {t("items.form.reorderLevel")}
                   </label>
                   <input
                     type="number"
@@ -513,7 +523,7 @@ function Items() {
                         reorderLevel: e.target.value,
                       })
                     }
-                    placeholder="Leave blank if not set"
+                    placeholder={t("items.form.reorderPlaceholder")}
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                   />
                 </div>
@@ -530,7 +540,7 @@ function Items() {
                     onClick={closeForm}
                     className="rounded-lg border border-slate-300 px-5 py-3 text-slate-600 hover:bg-slate-50"
                   >
-                    Cancel
+                    {t("items.form.cancel")}
                   </button>
 
                   <button
@@ -539,10 +549,10 @@ function Items() {
                     className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                   >
                     {saving
-                      ? "Saving..."
+                      ? t("items.form.saving")
                       : editingItem
-                        ? "Save Changes"
-                        : "Add Item"}
+                        ? t("items.form.saveChanges")
+                        : t("items.form.addItem")}
                   </button>
                 </div>
               </form>
