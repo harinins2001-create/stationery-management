@@ -1,5 +1,5 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import JsBarcode from "jsbarcode";
 import {
   PackagePlus,
@@ -20,13 +20,17 @@ const getList = (response, key) => {
   return [];
 };
 
-const formatDate = (value) => {
+const formatDate = (value, locale) => {
   if (!value) return "-";
   const date = value?.toDate ? value.toDate() : new Date(value);
-  return Number.isNaN(date.getTime()) ? "-" : date.toLocaleDateString();
+
+  return Number.isNaN(date.getTime())
+    ? "-"
+    : date.toLocaleDateString(locale);
 };
 
 function BarcodeSticker({ barcode, itemName, itemCode }) {
+  const { t } = useTranslation();
   const barcodeRef = useRef(null);
 
   useEffect(() => {
@@ -45,7 +49,9 @@ function BarcodeSticker({ barcode, itemName, itemCode }) {
   return (
     <div className="barcode-sticker">
       <strong>{itemName}</strong>
-      <small>Item Code: {itemCode}</small>
+      <small>
+        {t("warehouseReceiving.itemCode")}: {itemCode}
+      </small>
       <svg ref={barcodeRef} />
     </div>
   );
@@ -61,6 +67,8 @@ function Pagination({
   lastItem,
   totalItems,
 }) {
+  const { t } = useTranslation();
+
   const getPageNumbers = () => {
     const pages = [];
     const start = Math.max(1, currentPage - 2);
@@ -77,7 +85,8 @@ function Pagination({
   return (
     <div className="pagination-container">
       <div className="pagination-info">
-        <span>Rows per page:</span>
+        <span>{t("warehouseReceiving.rowsPerPage")}</span>
+
         <select
           value={itemsPerPage}
           onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
@@ -91,7 +100,11 @@ function Pagination({
         </select>
 
         <span>
-          Showing {firstItem}-{lastItem} of {totalItems} receipts
+          {t("warehouseReceiving.showing", {
+            firstItem,
+            lastItem,
+            totalItems,
+          })}
         </span>
       </div>
 
@@ -101,10 +114,10 @@ function Pagination({
           className="pagination-button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          aria-label="Previous page"
+          aria-label={t("warehouseReceiving.previousPage")}
         >
           <ChevronLeft size={16} />
-          Previous
+          {t("warehouseReceiving.previous")}
         </button>
 
         {getPageNumbers().map((page) => (
@@ -125,9 +138,9 @@ function Pagination({
           className="pagination-button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          aria-label="Next page"
+          aria-label={t("warehouseReceiving.nextPage")}
         >
-          Next
+          {t("warehouseReceiving.next")}
           <ChevronRight size={16} />
         </button>
       </div>
@@ -136,6 +149,10 @@ function Pagination({
 }
 
 export default function WarehouseReceiving() {
+  const { t, i18n } = useTranslation();
+
+  const dateLocale = i18n.language?.startsWith("zh") ? "zh-CN" : "en-GB";
+
   const [items, setItems] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [receipts, setReceipts] = useState([]);
@@ -181,7 +198,7 @@ export default function WarehouseReceiving() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Failed to load warehouse receiving data."
+          t("warehouseReceiving.loadError")
       );
     } finally {
       setLoading(false);
@@ -272,17 +289,17 @@ export default function WarehouseReceiving() {
     const quantity = Number(form.quantity);
 
     if (!form.itemId || !form.supplierId) {
-      setError("Please select an item and supplier.");
+      setError(t("warehouseReceiving.selectItemSupplier"));
       return;
     }
 
     if (!form.receivedBy.trim()) {
-      setError("Please enter the name of the person receiving the stock.");
+      setError(t("warehouseReceiving.receiverRequired"));
       return;
     }
 
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 400) {
-      setError("Quantity must be a whole number between 1 and 400.");
+      setError(t("warehouseReceiving.quantityValidation"));
       return;
     }
 
@@ -296,6 +313,7 @@ export default function WarehouseReceiving() {
       });
 
       const data = response.data;
+
       const supplier = suppliers.find(
         (entry) => entry.id === form.supplierId
       );
@@ -322,7 +340,8 @@ export default function WarehouseReceiving() {
       await loadData();
     } catch (err) {
       setError(
-        err.response?.data?.message || "Failed to save stock receipt."
+        err.response?.data?.message ||
+          t("warehouseReceiving.saveError")
       );
     } finally {
       setSaving(false);
@@ -745,7 +764,7 @@ export default function WarehouseReceiving() {
             disabled={loading}
           >
             <RefreshCw size={16} />
-            Refresh
+            {t("warehouseReceiving.refresh")}
           </button>
 
           <button
@@ -756,7 +775,7 @@ export default function WarehouseReceiving() {
             }}
           >
             <Plus size={17} />
-            New Stock Receipt
+            {t("warehouseReceiving.newStockReceipt")}
           </button>
         </div>
       </div>
@@ -768,15 +787,18 @@ export default function WarehouseReceiving() {
       {latestReceipt && (
         <div className="latest-receipt">
           <div className="latest-heading">
-            Stock receipt saved successfully!
+            {t("warehouseReceiving.receiptSaved")}
           </div>
 
           <div>
-            Receipt No: <strong>{latestReceipt.receiptNumber}</strong>
+            {t("warehouseReceiving.receiptNo")}:{" "}
+            <strong>{latestReceipt.receiptNumber}</strong>
             {" · "}
             {latestReceipt.itemName}
             {" · "}
-            {latestReceipt.quantity} units received.
+            {t("warehouseReceiving.unitsReceived", {
+              quantity: latestReceipt.quantity,
+            })}
           </div>
 
           <div className="receiving-actions" style={{ marginTop: 12 }}>
@@ -785,14 +807,14 @@ export default function WarehouseReceiving() {
               onClick={() => window.print()}
             >
               <Printer size={16} />
-              Print Barcode Stickers
+              {t("warehouseReceiving.printBarcodes")}
             </button>
 
             <button
               className="receiving-button secondary-button"
               onClick={() => setLatestReceipt(null)}
             >
-              Close
+              {t("warehouseReceiving.close")}
             </button>
           </div>
 
@@ -810,16 +832,18 @@ export default function WarehouseReceiving() {
       )}
 
       <div className="history-card">
-        <div className="history-heading">Receiving History</div>
+        <div className="history-heading">
+          {t("warehouseReceiving.receivingHistory")}
+        </div>
 
         <div className="filter-row">
           <div className="form-field">
-            <label>Search</label>
+            <label>{t("warehouseReceiving.search")}</label>
             <div className="search-wrapper">
               <Search size={16} />
               <input
                 className="filter-input"
-                placeholder="Search receipt, item, supplier, received by..."
+                placeholder={t("warehouseReceiving.searchPlaceholder")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -827,7 +851,7 @@ export default function WarehouseReceiving() {
           </div>
 
           <div className="form-field">
-            <label>From Date</label>
+            <label>{t("warehouseReceiving.fromDate")}</label>
             <input
               className="filter-input"
               type="date"
@@ -837,7 +861,7 @@ export default function WarehouseReceiving() {
           </div>
 
           <div className="form-field">
-            <label>To Date</label>
+            <label>{t("warehouseReceiving.toDate")}</label>
             <input
               className="filter-input"
               type="date"
@@ -851,15 +875,15 @@ export default function WarehouseReceiving() {
           <table className="receiving-table">
             <thead>
               <tr>
-                <th>Receipt No.</th>
-                <th>Date</th>
-                <th>Supplier</th>
-                <th>Item Code</th>
-                <th>Item Name</th>
-                <th>Received Qty</th>
-                <th>Received By</th>
-                <th>GRN / Reference</th>
-                <th>Remarks</th>
+                <th>{t("warehouseReceiving.receiptNo")}</th>
+                <th>{t("warehouseReceiving.date")}</th>
+                <th>{t("warehouseReceiving.supplier")}</th>
+                <th>{t("warehouseReceiving.itemCode")}</th>
+                <th>{t("warehouseReceiving.itemName")}</th>
+                <th>{t("warehouseReceiving.receivedQty")}</th>
+                <th>{t("warehouseReceiving.receivedBy")}</th>
+                <th>{t("warehouseReceiving.grnReference")}</th>
+                <th>{t("warehouseReceiving.remarks")}</th>
               </tr>
             </thead>
 
@@ -867,13 +891,13 @@ export default function WarehouseReceiving() {
               {loading ? (
                 <tr>
                   <td colSpan="9" className="empty-state">
-                    Loading receiving history...
+                    {t("warehouseReceiving.loadingHistory")}
                   </td>
                 </tr>
               ) : paginatedReceipts.length === 0 ? (
                 <tr>
                   <td colSpan="9" className="empty-state">
-                    No receiving records found.
+                    {t("warehouseReceiving.noRecords")}
                   </td>
                 </tr>
               ) : (
@@ -882,7 +906,7 @@ export default function WarehouseReceiving() {
                     <td className="receipt-number">
                       {receipt.receiptNumber || "-"}
                     </td>
-                    <td>{formatDate(receipt.receiptDate)}</td>
+                    <td>{formatDate(receipt.receiptDate, dateLocale)}</td>
                     <td>{receipt.supplierName || "-"}</td>
                     <td>{receipt.itemCode || "-"}</td>
                     <td>
@@ -927,7 +951,8 @@ export default function WarehouseReceiving() {
         >
           <div className="receipt-modal">
             <div className="modal-header">
-              <h2>New Stock Receipt</h2>
+              <h2>{t("warehouseReceiving.newStockReceipt")}</h2>
+
               <button
                 className="close-button"
                 type="button"
@@ -936,6 +961,7 @@ export default function WarehouseReceiving() {
                   setError("");
                 }}
                 disabled={saving}
+                aria-label={t("warehouseReceiving.close")}
               >
                 <X size={21} />
               </button>
@@ -946,7 +972,7 @@ export default function WarehouseReceiving() {
 
               <div className="form-grid">
                 <div className="form-field">
-                  <label>Date *</label>
+                  <label>{t("warehouseReceiving.dateRequired")}</label>
                   <input
                     className="form-control"
                     type="date"
@@ -959,7 +985,7 @@ export default function WarehouseReceiving() {
                 </div>
 
                 <div className="form-field">
-                  <label>Supplier *</label>
+                  <label>{t("warehouseReceiving.supplierRequired")}</label>
                   <select
                     className="form-control"
                     value={form.supplierId}
@@ -968,7 +994,10 @@ export default function WarehouseReceiving() {
                     }
                     required
                   >
-                    <option value="">Select supplier</option>
+                    <option value="">
+                      {t("warehouseReceiving.selectSupplier")}
+                    </option>
+
                     {suppliers
                       .filter((supplier) => supplier.isActive !== false)
                       .map((supplier) => (
@@ -980,7 +1009,7 @@ export default function WarehouseReceiving() {
                 </div>
 
                 <div className="form-field">
-                  <label>Item Code *</label>
+                  <label>{t("warehouseReceiving.itemCodeRequired")}</label>
                   <select
                     className="form-control"
                     value={form.itemId}
@@ -989,7 +1018,10 @@ export default function WarehouseReceiving() {
                     }
                     required
                   >
-                    <option value="">Select item code</option>
+                    <option value="">
+                      {t("warehouseReceiving.selectItemCode")}
+                    </option>
+
                     {items
                       .filter((item) => item.isActive !== false)
                       .map((item) => (
@@ -1001,17 +1033,17 @@ export default function WarehouseReceiving() {
                 </div>
 
                 <div className="form-field">
-                  <label>Item Name</label>
+                  <label>{t("warehouseReceiving.itemName")}</label>
                   <input
                     className="form-control"
                     value={selectedItem?.name || ""}
-                    placeholder="Automatically filled from item code"
+                    placeholder={t("warehouseReceiving.autoItemName")}
                     readOnly
                   />
                 </div>
 
                 <div className="form-field">
-                  <label>Received Qty *</label>
+                  <label>{t("warehouseReceiving.receivedQtyRequired")}</label>
                   <input
                     className="form-control"
                     type="number"
@@ -1022,41 +1054,42 @@ export default function WarehouseReceiving() {
                     onChange={(e) =>
                       setForm({ ...form, quantity: e.target.value })
                     }
-                    placeholder="Enter received quantity"
+                    placeholder={t("warehouseReceiving.enterQuantity")}
                     required
                   />
+
                   <small style={{ color: "#6b7280" }}>
-                    Each received unit gets an individual barcode.
+                    {t("warehouseReceiving.barcodeInfo")}
                   </small>
                 </div>
 
                 <div className="form-field">
-                  <label>Received By *</label>
+                  <label>{t("warehouseReceiving.receivedByRequired")}</label>
                   <input
                     className="form-control"
                     value={form.receivedBy}
                     onChange={(e) =>
                       setForm({ ...form, receivedBy: e.target.value })
                     }
-                    placeholder="Enter receiver's name"
+                    placeholder={t("warehouseReceiving.enterReceiver")}
                     required
                   />
                 </div>
 
                 <div className="form-field full-width">
-                  <label>GRN / Reference</label>
+                  <label>{t("warehouseReceiving.grnReference")}</label>
                   <input
                     className="form-control"
                     value={form.grnReference}
                     onChange={(e) =>
                       setForm({ ...form, grnReference: e.target.value })
                     }
-                    placeholder="Enter GRN or reference number"
+                    placeholder={t("warehouseReceiving.enterGrnReference")}
                   />
                 </div>
 
                 <div className="form-field full-width">
-                  <label>Remarks</label>
+                  <label>{t("warehouseReceiving.remarks")}</label>
                   <textarea
                     className="form-control"
                     rows="3"
@@ -1064,7 +1097,7 @@ export default function WarehouseReceiving() {
                     onChange={(e) =>
                       setForm({ ...form, remarks: e.target.value })
                     }
-                    placeholder="Enter remarks (optional)"
+                    placeholder={t("warehouseReceiving.enterRemarks")}
                   />
                 </div>
               </div>
@@ -1079,8 +1112,11 @@ export default function WarehouseReceiving() {
                     marginBottom: 15,
                   }}
                 >
-                  Selected item: <strong>{selectedItem.name}</strong>
-                  {" · "}Unit: <strong>{selectedItem.unit}</strong>
+                  {t("warehouseReceiving.selectedItem")}:{" "}
+                  <strong>{selectedItem.name}</strong>
+                  {" · "}
+                  {t("warehouseReceiving.unit")}:{" "}
+                  <strong>{selectedItem.unit}</strong>
                 </div>
               )}
 
@@ -1094,7 +1130,7 @@ export default function WarehouseReceiving() {
                   }}
                   disabled={saving}
                 >
-                  Cancel
+                  {t("warehouseReceiving.cancel")}
                 </button>
 
                 <button
@@ -1103,7 +1139,9 @@ export default function WarehouseReceiving() {
                   disabled={saving}
                 >
                   <PackagePlus size={16} />
-                  {saving ? "Saving..." : "Save Receipt"}
+                  {saving
+                    ? t("warehouseReceiving.saving")
+                    : t("warehouseReceiving.saveReceipt")}
                 </button>
               </div>
             </form>

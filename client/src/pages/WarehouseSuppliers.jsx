@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Plus,
   Search,
@@ -22,6 +23,8 @@ const emptyForm = {
 };
 
 function WarehouseSuppliers() {
+  const { t } = useTranslation();
+
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,7 +36,6 @@ function WarehouseSuppliers() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
-  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
@@ -47,7 +49,7 @@ function WarehouseSuppliers() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to load warehouse suppliers."
+          t("warehouseSuppliers.loadError")
       );
     } finally {
       setLoading(false);
@@ -58,7 +60,6 @@ function WarehouseSuppliers() {
     fetchSuppliers();
   }, []);
 
-  // Search filtering
   const filteredSuppliers = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
@@ -72,7 +73,6 @@ function WarehouseSuppliers() {
     });
   }, [suppliers, search]);
 
-  // Pagination calculations
   const totalPages = Math.max(
     1,
     Math.ceil(filteredSuppliers.length / itemsPerPage)
@@ -97,12 +97,10 @@ function WarehouseSuppliers() {
     filteredSuppliers.length
   );
 
-  // Reset to first page when search or page size changes
   useEffect(() => {
     setCurrentPage(1);
   }, [search, itemsPerPage]);
 
-  // Keep current page valid after deleting or filtering records
   useEffect(() => {
     if (currentPage > totalPages) {
       setCurrentPage(totalPages);
@@ -111,6 +109,7 @@ function WarehouseSuppliers() {
 
   const getPageNumbers = () => {
     const maxVisiblePages = 5;
+
     let startPage = Math.max(
       1,
       currentPage - Math.floor(maxVisiblePages / 2)
@@ -122,7 +121,10 @@ function WarehouseSuppliers() {
     );
 
     if (endPage - startPage + 1 < maxVisiblePages) {
-      startPage = Math.max(1, endPage - maxVisiblePages + 1);
+      startPage = Math.max(
+        1,
+        endPage - maxVisiblePages + 1
+      );
     }
 
     return Array.from(
@@ -133,7 +135,7 @@ function WarehouseSuppliers() {
 
   const openAddForm = () => {
     setEditingSupplier(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
     setFormError("");
     setShowForm(true);
   };
@@ -156,7 +158,7 @@ function WarehouseSuppliers() {
   const closeForm = () => {
     setShowForm(false);
     setEditingSupplier(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
     setFormError("");
   };
 
@@ -165,7 +167,7 @@ function WarehouseSuppliers() {
     setFormError("");
 
     if (!form.supplierName.trim()) {
-      setFormError("Please enter the supplier name.");
+      setFormError(t("warehouseSuppliers.requiredSupplierName"));
       return;
     }
 
@@ -194,7 +196,7 @@ function WarehouseSuppliers() {
     } catch (err) {
       setFormError(
         err.response?.data?.message ||
-          "Unable to save supplier."
+          t("warehouseSuppliers.saveError")
       );
     } finally {
       setSaving(false);
@@ -214,14 +216,16 @@ function WarehouseSuppliers() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to update supplier status."
+          t("warehouseSuppliers.statusError")
       );
     }
   };
 
   const deleteSupplier = async (supplier) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete ${supplier.supplierName}?`
+      t("warehouseSuppliers.deleteConfirm", {
+        name: supplier.supplierName,
+      })
     );
 
     if (!confirmed) return;
@@ -237,7 +241,7 @@ function WarehouseSuppliers() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to delete supplier."
+          t("warehouseSuppliers.deleteError")
       );
     }
   };
@@ -252,7 +256,7 @@ function WarehouseSuppliers() {
           className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700"
         >
           <Plus size={18} />
-          Add Supplier
+          {t("warehouseSuppliers.addSupplier")}
         </button>
       </div>
 
@@ -262,7 +266,7 @@ function WarehouseSuppliers() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500">
-                Total Suppliers
+                {t("warehouseSuppliers.totalSuppliers")}
               </p>
 
               <p className="mt-2 text-2xl font-bold text-slate-800">
@@ -277,7 +281,7 @@ function WarehouseSuppliers() {
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div>
             <p className="text-sm text-slate-500">
-              Active Suppliers
+              {t("warehouseSuppliers.activeSuppliers")}
             </p>
 
             <p className="mt-2 text-2xl font-bold text-green-600">
@@ -291,7 +295,7 @@ function WarehouseSuppliers() {
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-semibold text-slate-800">
-            Supplier List
+            {t("warehouseSuppliers.supplierList")}
           </h2>
 
           <div className="flex flex-wrap gap-2">
@@ -305,7 +309,7 @@ function WarehouseSuppliers() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search suppliers..."
+                placeholder={t("warehouseSuppliers.searchPlaceholder")}
                 className="w-full rounded-lg border border-slate-300 py-2 pl-10 pr-3 text-sm outline-none focus:border-blue-500 sm:w-64"
               />
             </div>
@@ -314,7 +318,7 @@ function WarehouseSuppliers() {
               onClick={fetchSuppliers}
               disabled={loading}
               className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-              title="Refresh"
+              title={t("warehouseSuppliers.refresh")}
             >
               <RefreshCw
                 size={18}
@@ -334,32 +338,38 @@ function WarehouseSuppliers() {
           <table className="w-full min-w-[850px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th className="px-4 py-3">Supplier Name</th>
-                <th className="px-4 py-3">Contact Person</th>
-                <th className="px-4 py-3">Phone</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-center">Actions</th>
+                <th className="px-4 py-3">
+                  {t("warehouseSuppliers.supplierName")}
+                </th>
+                <th className="px-4 py-3">
+                  {t("warehouseSuppliers.contactPerson")}
+                </th>
+                <th className="px-4 py-3">
+                  {t("warehouseSuppliers.phone")}
+                </th>
+                <th className="px-4 py-3">
+                  {t("warehouseSuppliers.email")}
+                </th>
+                <th className="px-4 py-3">
+                  {t("warehouseSuppliers.status")}
+                </th>
+                <th className="px-4 py-3 text-center">
+                  {t("warehouseSuppliers.actions")}
+                </th>
               </tr>
             </thead>
 
             <tbody>
               {loading ? (
                 <tr>
-                  <td
-                    colSpan="6"
-                    className="py-8 text-center text-slate-500"
-                  >
-                    Loading suppliers...
+                  <td colSpan="6" className="py-8 text-center text-slate-500">
+                    {t("warehouseSuppliers.loading")}
                   </td>
                 </tr>
               ) : paginatedSuppliers.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan="6"
-                    className="py-8 text-center text-slate-500"
-                  >
-                    No suppliers found.
+                  <td colSpan="6" className="py-8 text-center text-slate-500">
+                    {t("warehouseSuppliers.noSuppliers")}
                   </td>
                 </tr>
               ) : (
@@ -393,7 +403,9 @@ function WarehouseSuppliers() {
                             : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        {supplier.isActive ? "Active" : "Inactive"}
+                        {supplier.isActive
+                          ? t("warehouseSuppliers.active")
+                          : t("warehouseSuppliers.inactive")}
                       </button>
                     </td>
 
@@ -402,7 +414,7 @@ function WarehouseSuppliers() {
                         <button
                           onClick={() => openEditForm(supplier)}
                           className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
-                          title="Edit"
+                          title={t("warehouseSuppliers.edit")}
                         >
                           <Pencil size={17} />
                         </button>
@@ -410,7 +422,7 @@ function WarehouseSuppliers() {
                         <button
                           onClick={() => deleteSupplier(supplier)}
                           className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                          title="Delete"
+                          title={t("warehouseSuppliers.delete")}
                         >
                           <Trash2 size={17} />
                         </button>
@@ -428,7 +440,7 @@ function WarehouseSuppliers() {
           <div className="mt-5 flex flex-col gap-4 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
 
             <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-              <span>Rows per page:</span>
+              <span>{t("warehouseSuppliers.rowsPerPage")}</span>
 
               <select
                 value={itemsPerPage}
@@ -446,7 +458,10 @@ function WarehouseSuppliers() {
               </select>
 
               <span className="ml-1">
-                Showing {firstItem}–{lastItem} of {filteredSuppliers.length} suppliers
+                {t("warehouseSuppliers.showing")} {firstItem}–
+                {lastItem} {t("warehouseSuppliers.of")}{" "}
+                {filteredSuppliers.length}{" "}
+                {t("warehouseSuppliers.suppliers")}
               </span>
             </div>
 
@@ -457,7 +472,7 @@ function WarehouseSuppliers() {
                 }
                 disabled={currentPage === 1}
                 className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                title="Previous page"
+                title={t("warehouseSuppliers.previousPage")}
               >
                 <ChevronLeft size={18} />
               </button>
@@ -484,7 +499,7 @@ function WarehouseSuppliers() {
                 }
                 disabled={currentPage === totalPages}
                 className="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                title="Next page"
+                title={t("warehouseSuppliers.nextPage")}
               >
                 <ChevronRight size={18} />
               </button>
@@ -500,8 +515,8 @@ function WarehouseSuppliers() {
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-bold text-slate-800">
                 {editingSupplier
-                  ? "Edit Supplier"
-                  : "Add Warehouse Supplier"}
+                  ? t("warehouseSuppliers.editSupplier")
+                  : t("warehouseSuppliers.addWarehouseSupplier")}
               </h2>
 
               <button
@@ -515,7 +530,7 @@ function WarehouseSuppliers() {
             <form onSubmit={handleSubmit}>
               <div className="mb-4">
                 <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Supplier Name *
+                  {t("warehouseSuppliers.supplierName")} *
                 </label>
 
                 <input
@@ -525,14 +540,14 @@ function WarehouseSuppliers() {
                     setForm({ ...form, supplierName: e.target.value })
                   }
                   required
-                  placeholder="Enter supplier name"
+                  placeholder={t("warehouseSuppliers.supplierNamePlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
               </div>
 
               <div className="mb-4">
                 <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Contact Person
+                  {t("warehouseSuppliers.contactPerson")}
                 </label>
 
                 <input
@@ -541,14 +556,14 @@ function WarehouseSuppliers() {
                   onChange={(e) =>
                     setForm({ ...form, contactPerson: e.target.value })
                   }
-                  placeholder="Enter contact person"
+                  placeholder={t("warehouseSuppliers.contactPersonPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
               </div>
 
               <div className="mb-4">
                 <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Phone Number
+                  {t("warehouseSuppliers.phone")}
                 </label>
 
                 <input
@@ -557,14 +572,14 @@ function WarehouseSuppliers() {
                   onChange={(e) =>
                     setForm({ ...form, phone: e.target.value })
                   }
-                  placeholder="Enter phone number"
+                  placeholder={t("warehouseSuppliers.phonePlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
               </div>
 
               <div className="mb-4">
                 <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Email Address
+                  {t("warehouseSuppliers.email")}
                 </label>
 
                 <input
@@ -573,14 +588,14 @@ function WarehouseSuppliers() {
                   onChange={(e) =>
                     setForm({ ...form, email: e.target.value })
                   }
-                  placeholder="Enter email address"
+                  placeholder={t("warehouseSuppliers.emailPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
               </div>
 
               <div className="mb-5">
                 <label className="mb-2 block text-sm font-medium text-slate-700">
-                  Address
+                  {t("warehouseSuppliers.address")}
                 </label>
 
                 <textarea
@@ -589,7 +604,7 @@ function WarehouseSuppliers() {
                     setForm({ ...form, address: e.target.value })
                   }
                   rows="3"
-                  placeholder="Enter supplier address"
+                  placeholder={t("warehouseSuppliers.addressPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                 />
               </div>
@@ -606,7 +621,7 @@ function WarehouseSuppliers() {
                   onClick={closeForm}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                 >
-                  Cancel
+                  {t("warehouseSuppliers.cancel")}
                 </button>
 
                 <button
@@ -615,10 +630,10 @@ function WarehouseSuppliers() {
                   className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                   {saving
-                    ? "Saving..."
+                    ? t("warehouseSuppliers.saving")
                     : editingSupplier
-                    ? "Update Supplier"
-                    : "Save Supplier"}
+                      ? t("warehouseSuppliers.updateSupplier")
+                      : t("warehouseSuppliers.saveSupplier")}
                 </button>
               </div>
             </form>

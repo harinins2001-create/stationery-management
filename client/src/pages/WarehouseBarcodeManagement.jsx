@@ -1,5 +1,5 @@
-
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Search,
   RefreshCw,
@@ -11,6 +11,8 @@ import JsBarcode from "jsbarcode";
 import api from "../services/api";
 
 export default function WarehouseBarcodeManagement() {
+  const { t } = useTranslation();
+
   const [units, setUnits] = useState([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -36,7 +38,8 @@ export default function WarehouseBarcodeManagement() {
       setUnits(response.data.units || []);
     } catch (err) {
       setError(
-        err.response?.data?.message || "Failed to load barcode records."
+        err.response?.data?.message ||
+          t("warehouseBarcode.loadError")
       );
     } finally {
       setLoading(false);
@@ -60,12 +63,17 @@ export default function WarehouseBarcodeManagement() {
 
   const paginatedUnits = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return units.slice(startIndex, startIndex + itemsPerPage);
+
+    return units.slice(
+      startIndex,
+      startIndex + itemsPerPage
+    );
   }, [units, currentPage, itemsPerPage]);
 
-  const firstItem = units.length === 0
-    ? 0
-    : (currentPage - 1) * itemsPerPage + 1;
+  const firstItem =
+    units.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
 
   const lastItem = Math.min(
     currentPage * itemsPerPage,
@@ -91,6 +99,18 @@ export default function WarehouseBarcodeManagement() {
     return pages;
   };
 
+  const getStatusLabel = (unitStatus) => {
+    if (unitStatus === "available") {
+      return t("warehouseBarcode.available");
+    }
+
+    if (unitStatus === "issued") {
+      return t("warehouseBarcode.issued");
+    }
+
+    return unitStatus || "-";
+  };
+
   const printBarcode = (unit) => {
     const canvas = document.createElement("canvas");
 
@@ -107,7 +127,7 @@ export default function WarehouseBarcodeManagement() {
     const printWindow = window.open("", "_blank");
 
     if (!printWindow) {
-      alert("Please allow pop-ups to print barcode stickers.");
+      alert(t("warehouseBarcode.allowPopups"));
       return;
     }
 
@@ -120,11 +140,15 @@ export default function WarehouseBarcodeManagement() {
         "'": "&#39;",
       })[char]);
 
+    const printTitle = escapeHtml(
+      t("warehouseBarcode.stickerTitle")
+    );
+
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Barcode Sticker</title>
+          <title>${printTitle}</title>
           <style>
             body {
               font-family: Arial, sans-serif;
@@ -173,14 +197,11 @@ export default function WarehouseBarcodeManagement() {
 
   return (
     <div className="p-6 space-y-6">
+
+      {/* Header */}
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800">
-            Barcode Management
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            View, search and print warehouse item barcodes.
-          </p>
+          
         </div>
 
         <button
@@ -188,8 +209,11 @@ export default function WarehouseBarcodeManagement() {
           disabled={loading}
           className="flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50 disabled:opacity-50"
         >
-          <RefreshCw size={16} />
-          Refresh
+          <RefreshCw
+            size={16}
+            className={loading ? "animate-spin" : ""}
+          />
+          {t("warehouseBarcode.refresh")}
         </button>
       </div>
 
@@ -200,10 +224,11 @@ export default function WarehouseBarcodeManagement() {
             size={18}
             className="absolute left-3 top-3 text-gray-400"
           />
+
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search barcode, item or receipt..."
+            placeholder={t("warehouseBarcode.searchPlaceholder")}
             className="w-full border rounded-lg py-2 pl-10 pr-3"
           />
         </div>
@@ -213,12 +238,21 @@ export default function WarehouseBarcodeManagement() {
           onChange={(e) => setStatus(e.target.value)}
           className="border rounded-lg px-4 py-2"
         >
-          <option value="all">All Statuses</option>
-          <option value="available">Available</option>
-          <option value="issued">Issued</option>
+          <option value="all">
+            {t("warehouseBarcode.allStatuses")}
+          </option>
+
+          <option value="available">
+            {t("warehouseBarcode.available")}
+          </option>
+
+          <option value="issued">
+            {t("warehouseBarcode.issued")}
+          </option>
         </select>
       </div>
 
+      {/* Error */}
       {error && (
         <div className="p-3 rounded-lg bg-red-50 text-red-700">
           {error}
@@ -227,19 +261,20 @@ export default function WarehouseBarcodeManagement() {
 
       {/* Barcode Table */}
       <div className="bg-white rounded-xl border overflow-hidden">
+
         <div className="p-4 border-b">
           <h2 className="font-semibold">
-            Barcode Records ({units.length})
+            {t("warehouseBarcode.records")} ({units.length})
           </h2>
         </div>
 
         {loading ? (
           <p className="p-6 text-center">
-            Loading barcode records...
+            {t("warehouseBarcode.loading")}
           </p>
         ) : units.length === 0 ? (
           <p className="p-6 text-center text-gray-500">
-            No barcode records found.
+            {t("warehouseBarcode.noRecords")}
           </p>
         ) : (
           <>
@@ -247,26 +282,62 @@ export default function WarehouseBarcodeManagement() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="p-3 text-left">Barcode</th>
-                    <th className="p-3 text-left">Item Code</th>
-                    <th className="p-3 text-left">Item Name</th>
-                    <th className="p-3 text-left">Receipt No.</th>
-                    <th className="p-3 text-left">Supplier</th>
-                    <th className="p-3 text-left">Status</th>
-                    <th className="p-3 text-center">Action</th>
+                    <th className="p-3 text-left">
+                      {t("warehouseBarcode.barcode")}
+                    </th>
+
+                    <th className="p-3 text-left">
+                      {t("warehouseBarcode.itemCode")}
+                    </th>
+
+                    <th className="p-3 text-left">
+                      {t("warehouseBarcode.itemName")}
+                    </th>
+
+                    <th className="p-3 text-left">
+                      {t("warehouseBarcode.receiptNumber")}
+                    </th>
+
+                    <th className="p-3 text-left">
+                      {t("warehouseBarcode.supplier")}
+                    </th>
+
+                    <th className="p-3 text-left">
+                      {t("warehouseBarcode.status")}
+                    </th>
+
+                    <th className="p-3 text-center">
+                      {t("warehouseBarcode.action")}
+                    </th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {paginatedUnits.map((unit) => (
-                    <tr key={unit.id} className="border-t hover:bg-gray-50">
+                    <tr
+                      key={unit.id}
+                      className="border-t hover:bg-gray-50"
+                    >
                       <td className="p-3 font-mono">
                         {unit.barcode}
                       </td>
-                      <td className="p-3">{unit.itemCode}</td>
-                      <td className="p-3">{unit.itemName}</td>
-                      <td className="p-3">{unit.receiptNumber}</td>
-                      <td className="p-3">{unit.supplierName}</td>
+
+                      <td className="p-3">
+                        {unit.itemCode}
+                      </td>
+
+                      <td className="p-3">
+                        {unit.itemName}
+                      </td>
+
+                      <td className="p-3">
+                        {unit.receiptNumber}
+                      </td>
+
+                      <td className="p-3">
+                        {unit.supplierName}
+                      </td>
+
                       <td className="p-3">
                         <span
                           className={`px-2 py-1 rounded-full text-xs ${
@@ -275,16 +346,17 @@ export default function WarehouseBarcodeManagement() {
                               : "bg-gray-100 text-gray-700"
                           }`}
                         >
-                          {unit.status}
+                          {getStatusLabel(unit.status)}
                         </span>
                       </td>
+
                       <td className="p-3 text-center">
                         <button
                           onClick={() => printBarcode(unit)}
                           className="inline-flex items-center gap-2 px-3 py-2 border rounded-lg hover:bg-gray-50"
                         >
                           <Printer size={15} />
-                          Print
+                          {t("warehouseBarcode.print")}
                         </button>
                       </td>
                     </tr>
@@ -295,8 +367,12 @@ export default function WarehouseBarcodeManagement() {
 
             {/* Pagination Controls */}
             <div className="flex flex-wrap items-center justify-between gap-4 p-4 border-t">
+
               <div className="flex items-center gap-2 text-sm text-gray-600">
-                <span>Rows per page:</span>
+                <span>
+                  {t("warehouseBarcode.rowsPerPage")}
+                </span>
+
                 <select
                   value={itemsPerPage}
                   onChange={(e) =>
@@ -313,17 +389,24 @@ export default function WarehouseBarcodeManagement() {
               </div>
 
               <div className="text-sm text-gray-600">
-                Showing {firstItem}–{lastItem} of {units.length} records
+                {t("warehouseBarcode.showing", {
+                  firstItem,
+                  lastItem,
+                  totalItems: units.length,
+                })}
               </div>
 
               <div className="flex items-center gap-1">
                 <button
                   onClick={() =>
-                    setCurrentPage((page) => Math.max(1, page - 1))
+                    setCurrentPage((page) =>
+                      Math.max(1, page - 1)
+                    )
                   }
                   disabled={currentPage === 1}
                   className="p-2 border rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                  aria-label="Previous page"
+                  aria-label={t("warehouseBarcode.previousPage")}
+                  title={t("warehouseBarcode.previousPage")}
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -350,7 +433,8 @@ export default function WarehouseBarcodeManagement() {
                   }
                   disabled={currentPage === totalPages}
                   className="p-2 border rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                  aria-label="Next page"
+                  aria-label={t("warehouseBarcode.nextPage")}
+                  title={t("warehouseBarcode.nextPage")}
                 >
                   <ChevronRight size={16} />
                 </button>

@@ -120,3 +120,21 @@ export const requireDepartment = (req, res, next) => {
 
   next();
 };
+
+
+// Receipting Management permission
+// Super Admins, legacy Admins and Receipting Admins can access this module.
+export const requireReceiptingAdmin = (req, res, next) => {
+  if (
+    !req.user ||
+    !["admin", "superAdmin", "receiptingAdmin"].includes(req.user.role)
+  ) {
+    return res.status(403).json({
+      success: false,
+      message: "Receipting Admin permission required",
+    });
+  }
+
+  next();
+};
+

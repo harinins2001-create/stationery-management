@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { RefreshCw, FileText } from "lucide-react";
 import api from "../services/api";
 
@@ -32,6 +33,8 @@ function formatDate(value) {
 }
 
 export default function MyRequests() {
+  const { t } = useTranslation();
+
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,19 +54,31 @@ export default function MyRequests() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to retrieve your requests."
+          t("myRequests.errors.loadFailed")
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const getTranslatedStatus = (status) => {
+    const statusKey = {
+      Pending: "pending",
+      Approved: "approved",
+      Rejected: "rejected",
+      "Partially Issued": "partiallyIssued",
+      Issued: "issued",
+    };
+
+    return statusKey[status]
+      ? t(`myRequests.status.${statusKey[status]}`)
+      : status || t("myRequests.status.unknown");
+  };
+
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6 px-5 py-6 sm:px-7 lg:px-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          
-        </div>
+        <div></div>
 
         <button
           onClick={fetchRequests}
@@ -71,7 +86,7 @@ export default function MyRequests() {
           className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
           <RefreshCw size={16} />
-          Refresh
+          {t("myRequests.refresh")}
         </button>
       </div>
 
@@ -83,16 +98,21 @@ export default function MyRequests() {
 
       {loading ? (
         <div className="rounded-xl bg-white p-8 text-center text-gray-500 shadow-sm">
-          Loading your requests...
+          {t("myRequests.loading")}
         </div>
       ) : requests.length === 0 ? (
         <div className="rounded-xl bg-white p-10 text-center shadow-sm">
-          <FileText className="mx-auto mb-3 text-gray-400" size={40} />
+          <FileText
+            className="mx-auto mb-3 text-gray-400"
+            size={40}
+          />
+
           <h2 className="font-semibold text-gray-700">
-            No requests found
+            {t("myRequests.empty.title")}
           </h2>
+
           <p className="mt-1 text-sm text-gray-500">
-            You haven't submitted any stationery requests yet.
+            {t("myRequests.empty.description")}
           </p>
         </div>
       ) : (
@@ -105,10 +125,13 @@ export default function MyRequests() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 p-5">
                 <div>
                   <h2 className="font-semibold text-gray-800">
-                    Request by {request.requestedBy}
+                    {t("myRequests.requestBy")}{" "}
+                    {request.requestedBy}
                   </h2>
+
                   <p className="mt-1 text-xs text-gray-500">
-                    Submitted: {formatDate(request.submittedAt)}
+                    {t("myRequests.submitted")}:{" "}
+                    {formatDate(request.submittedAt)}
                   </p>
                 </div>
 
@@ -118,27 +141,36 @@ export default function MyRequests() {
                     "bg-gray-100 text-gray-700"
                   }`}
                 >
-                  {request.status || "Unknown"}
+                  {getTranslatedStatus(request.status)}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-4 border-b border-gray-100 p-5 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                  <p className="text-xs text-gray-500">Required Date</p>
+                  <p className="text-xs text-gray-500">
+                    {t("myRequests.requiredDate")}
+                  </p>
+
                   <p className="mt-1 text-sm font-medium text-gray-800">
                     {formatDate(request.requiredDate)}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-gray-500">Purpose</p>
+                  <p className="text-xs text-gray-500">
+                    {t("myRequests.purpose")}
+                  </p>
+
                   <p className="mt-1 text-sm font-medium text-gray-800">
                     {request.purpose || "-"}
                   </p>
                 </div>
 
                 <div>
-                  <p className="text-xs text-gray-500">Number of Items</p>
+                  <p className="text-xs text-gray-500">
+                    {t("myRequests.numberOfItems")}
+                  </p>
+
                   <p className="mt-1 text-sm font-medium text-gray-800">
                     {request.items?.length || 0}
                   </p>
@@ -147,23 +179,31 @@ export default function MyRequests() {
 
               <div className="p-5">
                 <h3 className="mb-3 text-sm font-semibold text-gray-700">
-                  Requested Items
+                  {t("myRequests.requestedItems")}
                 </h3>
 
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[500px] text-left text-sm">
                     <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                       <tr>
-                        <th className="px-3 py-3">Item</th>
-                        <th className="px-3 py-3">Unit</th>
-                        <th className="px-3 py-3 text-right">
-                          Requested
+                        <th className="px-3 py-3">
+                          {t("myRequests.table.item")}
                         </th>
-                        <th className="px-3 py-3 text-right">
-                          Approved
+
+                        <th className="px-3 py-3">
+                          {t("myRequests.table.unit")}
                         </th>
+
                         <th className="px-3 py-3 text-right">
-                          Issued
+                          {t("myRequests.table.requested")}
+                        </th>
+
+                        <th className="px-3 py-3 text-right">
+                          {t("myRequests.table.approved")}
+                        </th>
+
+                        <th className="px-3 py-3 text-right">
+                          {t("myRequests.table.issued")}
                         </th>
                       </tr>
                     </thead>
@@ -174,15 +214,19 @@ export default function MyRequests() {
                           <td className="px-3 py-3 font-medium text-gray-800">
                             {item.itemName}
                           </td>
+
                           <td className="px-3 py-3 text-gray-600">
                             {item.unit || "-"}
                           </td>
+
                           <td className="px-3 py-3 text-right">
                             {item.requestedQuantity}
                           </td>
+
                           <td className="px-3 py-3 text-right">
                             {item.approvedQuantity ?? "-"}
                           </td>
+
                           <td className="px-3 py-3 text-right">
                             {item.issuedQuantity ?? 0}
                           </td>
@@ -196,8 +240,9 @@ export default function MyRequests() {
               {request.remarks && (
                 <div className="border-t border-gray-100 px-5 py-4">
                   <p className="text-xs font-medium text-gray-500">
-                    Your Remarks
+                    {t("myRequests.yourRemarks")}
                   </p>
+
                   <p className="mt-1 text-sm text-gray-700">
                     {request.remarks}
                   </p>
@@ -207,8 +252,9 @@ export default function MyRequests() {
               {request.adminComment && (
                 <div className="border-t border-blue-100 bg-blue-50 px-5 py-4">
                   <p className="text-xs font-semibold text-blue-700">
-                    Administrator's Comment
+                    {t("myRequests.administratorComment")}
                   </p>
+
                   <p className="mt-1 text-sm text-blue-800">
                     {request.adminComment}
                   </p>

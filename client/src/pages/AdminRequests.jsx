@@ -1,5 +1,5 @@
-
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ClipboardList,
   RefreshCw,
@@ -9,6 +9,8 @@ import {
 import api from "../services/api";
 
 export default function AdminRequests() {
+  const { t } = useTranslation();
+
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,7 +50,7 @@ export default function AdminRequests() {
       console.error("Failed to fetch department requests:", err);
       setError(
         err.response?.data?.message ||
-          "Failed to load department requests."
+          t("adminRequests.errors.loadFailed")
       );
     } finally {
       setLoading(false);
@@ -59,11 +61,7 @@ export default function AdminRequests() {
     fetchRequests();
   }, []);
 
-  const updateApprovedQuantity = (
-    requestId,
-    itemId,
-    quantity
-  ) => {
+  const updateApprovedQuantity = (requestId, itemId, quantity) => {
     setApprovalData((previous) => ({
       ...previous,
       [requestId]: {
@@ -113,33 +111,30 @@ export default function AdminRequests() {
 
       if (!validItems) {
         setActionError(
-          "Enter valid whole-number approved quantities. They cannot exceed the requested quantities."
+          t("adminRequests.errors.invalidApprovedQuantity")
         );
         return;
       }
 
       if (!data.items.some((item) => item.approvedQuantity > 0)) {
         setActionError(
-          "Approve at least one item with a quantity greater than zero."
+          t("adminRequests.errors.approveAtLeastOne")
         );
         return;
       }
     }
 
-    if (
-      status === "Rejected" &&
-      !data.adminComment.trim()
-    ) {
+    if (status === "Rejected" && !data.adminComment.trim()) {
       setActionError(
-        "Please enter a reason before rejecting this request."
+        t("adminRequests.errors.rejectionReasonRequired")
       );
       return;
     }
 
     const confirmed = window.confirm(
       status === "Approved"
-        ? "Are you sure you want to approve this request?"
-        : "Are you sure you want to reject this request?"
+        ? t("adminRequests.confirm.approve")
+        : t("adminRequests.confirm.reject")
     );
 
     if (!confirmed) return;
@@ -164,7 +159,7 @@ export default function AdminRequests() {
 
       setActionError(
         err.response?.data?.message ||
-          "Failed to update the request."
+          t("adminRequests.errors.updateFailed")
       );
     } finally {
       setProcessingId(null);
@@ -201,12 +196,24 @@ export default function AdminRequests() {
     return styles[status] || "bg-gray-100 text-gray-700";
   };
 
+  const getTranslatedStatus = (status) => {
+    const statusKey = {
+      Pending: "pending",
+      Approved: "approved",
+      Rejected: "rejected",
+      "Partially Issued": "partiallyIssued",
+      Issued: "issued",
+    };
+
+    return statusKey[status]
+      ? t(`adminRequests.status.${statusKey[status]}`)
+      : status || t("adminRequests.status.pending");
+  };
+
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6 px-5 py-6 sm:px-7 lg:px-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          
-        </div>
+        <div></div>
 
         <button
           onClick={fetchRequests}
@@ -214,7 +221,7 @@ export default function AdminRequests() {
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
           <RefreshCw size={16} />
-          Refresh
+          {t("adminRequests.refresh")}
         </button>
       </div>
 
@@ -225,7 +232,10 @@ export default function AdminRequests() {
           </div>
 
           <div>
-            <p className="text-sm text-gray-500">Total Requests</p>
+            <p className="text-sm text-gray-500">
+              {t("adminRequests.totalRequests")}
+            </p>
+
             <p className="text-2xl font-bold text-gray-800">
               {requests.length}
             </p>
@@ -247,7 +257,7 @@ export default function AdminRequests() {
 
       {loading ? (
         <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-gray-500">
-          Loading department requests...
+          {t("adminRequests.loading")}
         </div>
       ) : requests.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
@@ -255,11 +265,13 @@ export default function AdminRequests() {
             size={36}
             className="mx-auto mb-3 text-gray-300"
           />
+
           <p className="font-medium text-gray-700">
-            No department requests found.
+            {t("adminRequests.empty.title")}
           </p>
+
           <p className="mt-1 text-sm text-gray-500">
-            Requests submitted by departments will appear here.
+            {t("adminRequests.empty.description")}
           </p>
         </div>
       ) : (
@@ -276,15 +288,18 @@ export default function AdminRequests() {
                 <div className="flex flex-col gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <h2 className="text-lg font-semibold text-gray-800">
-                      {request.departmentName || "Department"}
+                      {request.departmentName ||
+                        t("adminRequests.department")}
                     </h2>
 
                     <p className="mt-1 text-sm text-gray-500">
-                      Requested by: {request.requestedBy || "—"}
+                      {t("adminRequests.requestedBy")}:{" "}
+                      {request.requestedBy || "—"}
                     </p>
 
                     <p className="text-sm text-gray-500">
-                      Submitted: {formatDate(request.submittedAt)}
+                      {t("adminRequests.submitted")}:{" "}
+                      {formatDate(request.submittedAt)}
                     </p>
                   </div>
 
@@ -293,15 +308,16 @@ export default function AdminRequests() {
                       request.status
                     )}`}
                   >
-                    {request.status || "Pending"}
+                    {getTranslatedStatus(request.status)}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
                   <div>
                     <p className="text-xs font-medium uppercase text-gray-400">
-                      Required Date
+                      {t("adminRequests.requiredDate")}
                     </p>
+
                     <p className="mt-1 text-sm text-gray-800">
                       {formatDate(request.requiredDate)}
                     </p>
@@ -309,8 +325,9 @@ export default function AdminRequests() {
 
                   <div>
                     <p className="text-xs font-medium uppercase text-gray-400">
-                      Department Email
+                      {t("adminRequests.departmentEmail")}
                     </p>
+
                     <p className="mt-1 break-all text-sm text-gray-800">
                       {request.requesterEmail || "—"}
                     </p>
@@ -318,8 +335,9 @@ export default function AdminRequests() {
 
                   <div>
                     <p className="text-xs font-medium uppercase text-gray-400">
-                      Request ID
+                      {t("adminRequests.requestId")}
                     </p>
+
                     <p className="mt-1 break-all text-sm text-gray-800">
                       {request.id}
                     </p>
@@ -328,8 +346,9 @@ export default function AdminRequests() {
 
                 <div className="px-5 pb-5">
                   <p className="mb-2 text-xs font-medium uppercase text-gray-400">
-                    Purpose
+                    {t("adminRequests.purpose")}
                   </p>
+
                   <p className="mb-4 text-sm text-gray-700">
                     {request.purpose || "—"}
                   </p>
@@ -337,8 +356,9 @@ export default function AdminRequests() {
                   {request.remarks && (
                     <>
                       <p className="mb-2 text-xs font-medium uppercase text-gray-400">
-                        Department Remarks
+                        {t("adminRequests.departmentRemarks")}
                       </p>
+
                       <p className="mb-4 text-sm text-gray-700">
                         {request.remarks}
                       </p>
@@ -350,19 +370,23 @@ export default function AdminRequests() {
                       <thead className="bg-gray-50">
                         <tr>
                           <th className="px-4 py-3 text-left font-semibold text-gray-600">
-                            Item
+                            {t("adminRequests.table.item")}
                           </th>
+
                           <th className="px-4 py-3 text-left font-semibold text-gray-600">
-                            Unit
+                            {t("adminRequests.table.unit")}
                           </th>
+
                           <th className="px-4 py-3 text-right font-semibold text-gray-600">
-                            Requested
+                            {t("adminRequests.table.requested")}
                           </th>
+
                           <th className="px-4 py-3 text-right font-semibold text-gray-600">
-                            Approved Quantity
+                            {t("adminRequests.table.approvedQuantity")}
                           </th>
+
                           <th className="px-4 py-3 text-right font-semibold text-gray-600">
-                            Issued
+                            {t("adminRequests.table.issued")}
                           </th>
                         </tr>
                       </thead>
@@ -404,7 +428,9 @@ export default function AdminRequests() {
                                         e.target.value
                                       )
                                     }
-                                    disabled={processingId === request.id}
+                                    disabled={
+                                      processingId === request.id
+                                    }
                                     className="w-24 rounded-lg border border-gray-300 px-2 py-2 text-right outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                                   />
                                 ) : (
@@ -428,7 +454,7 @@ export default function AdminRequests() {
                     <div className="mt-5 space-y-4">
                       <div>
                         <label className="mb-2 block text-sm font-medium text-gray-700">
-                          Administrator Comment
+                          {t("adminRequests.administratorComment")}
                         </label>
 
                         <textarea
@@ -442,7 +468,9 @@ export default function AdminRequests() {
                             )
                           }
                           disabled={processingId === request.id}
-                          placeholder="Enter approval notes or rejection reason..."
+                          placeholder={t(
+                            "adminRequests.commentPlaceholder"
+                          )}
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                         />
 
@@ -460,9 +488,10 @@ export default function AdminRequests() {
                           className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
                         >
                           <CheckCircle size={16} />
+
                           {processingId === request.id
-                            ? "Processing..."
-                            : "Approve Request"}
+                            ? t("adminRequests.processing")
+                            : t("adminRequests.approveRequest")}
                         </button>
 
                         <button
@@ -473,7 +502,7 @@ export default function AdminRequests() {
                           className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
                         >
                           <XCircle size={16} />
-                          Reject Request
+                          {t("adminRequests.rejectRequest")}
                         </button>
                       </div>
                     </div>
@@ -482,18 +511,22 @@ export default function AdminRequests() {
                   {!editable && (
                     <div className="mt-4 rounded-lg bg-gray-50 p-3">
                       <p className="text-xs font-semibold uppercase text-gray-400">
-                        Administrator Comment
+                        {t("adminRequests.administratorComment")}
                       </p>
+
                       <p className="mt-1 text-sm text-gray-700">
-                        {request.adminComment || "No comment provided."}
+                        {request.adminComment ||
+                          t("adminRequests.noComment")}
                       </p>
 
                       <p className="mt-2 text-xs text-gray-500">
-                        Reviewed by: {request.reviewedBy || "—"}
+                        {t("adminRequests.reviewedBy")}:{" "}
+                        {request.reviewedBy || "—"}
                       </p>
 
                       <p className="text-xs text-gray-500">
-                        Reviewed on: {formatDate(request.reviewedAt)}
+                        {t("adminRequests.reviewedOn")}:{" "}
+                        {formatDate(request.reviewedAt)}
                       </p>
                     </div>
                   )}

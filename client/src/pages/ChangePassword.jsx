@@ -1,14 +1,23 @@
 
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   updatePassword,
 } from "firebase/auth";
 import { auth } from "../firebase";
-import { Lock, Eye, EyeOff, CheckCircle, AlertCircle } from "lucide-react";
+import {
+  Lock,
+  Eye,
+  EyeOff,
+  CheckCircle,
+  AlertCircle,
+} from "lucide-react";
 
 export default function ChangePassword() {
+  const { t } = useTranslation();
+
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -25,22 +34,22 @@ export default function ChangePassword() {
     const user = auth.currentUser;
 
     if (!user || !user.email) {
-      setError("Please log in again before changing your password.");
+      setError(t("changePassword.errors.loginRequired"));
       return;
     }
 
     if (newPassword.length < 6) {
-      setError("Your new password must contain at least 6 characters.");
+      setError(t("changePassword.errors.passwordLength"));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError("The new passwords do not match.");
+      setError(t("changePassword.errors.passwordMismatch"));
       return;
     }
 
     if (currentPassword === newPassword) {
-      setError("Your new password must be different from your current password.");
+      setError(t("changePassword.errors.samePassword"));
       return;
     }
 
@@ -58,19 +67,23 @@ export default function ChangePassword() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setMessage("Your password has been changed successfully.");
+      setMessage(t("changePassword.success"));
     } catch (err) {
       console.error("Password change error:", err);
 
-      if (err.code === "auth/wrong-password" ||
-          err.code === "auth/invalid-credential") {
-        setError("Your current password is incorrect.");
+      if (
+        err.code === "auth/wrong-password" ||
+        err.code === "auth/invalid-credential"
+      ) {
+        setError(t("changePassword.errors.incorrectCurrentPassword"));
       } else if (err.code === "auth/weak-password") {
-        setError("Please choose a stronger password.");
+        setError(t("changePassword.errors.weakPassword"));
       } else if (err.code === "auth/requires-recent-login") {
-        setError("Please log out and log in again, then change your password.");
+        setError(t("changePassword.errors.recentLoginRequired"));
       } else {
-        setError(err.message || "Failed to change password.");
+        setError(
+          err.message || t("changePassword.errors.changeFailed")
+        );
       }
     } finally {
       setLoading(false);
@@ -88,11 +101,20 @@ export default function ChangePassword() {
 
   return (
     <div style={{ maxWidth: "600px", margin: "0 auto", padding: "24px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "24px" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          marginBottom: "24px",
+        }}
+      >
         <Lock size={26} />
+
         <div>
-          <h2 style={{ margin: 0, fontSize: "24px" }}>Update your account password.</h2>
-          
+          <h2 style={{ margin: 0, fontSize: "24px" }}>
+            {t("changePassword.title")}
+          </h2>
         </div>
       </div>
 
@@ -106,7 +128,8 @@ export default function ChangePassword() {
         }}
       >
         <div style={{ marginBottom: "18px" }}>
-          <label>Current Password</label>
+          <label>{t("changePassword.currentPassword")}</label>
+
           <input
             type={showPasswords ? "text" : "password"}
             value={currentPassword}
@@ -118,7 +141,8 @@ export default function ChangePassword() {
         </div>
 
         <div style={{ marginBottom: "18px" }}>
-          <label>New Password</label>
+          <label>{t("changePassword.newPassword")}</label>
+
           <input
             type={showPasswords ? "text" : "password"}
             value={newPassword}
@@ -131,7 +155,8 @@ export default function ChangePassword() {
         </div>
 
         <div style={{ marginBottom: "18px" }}>
-          <label>Confirm New Password</label>
+          <label>{t("changePassword.confirmPassword")}</label>
+
           <input
             type={showPasswords ? "text" : "password"}
             value={confirmPassword}
@@ -158,19 +183,34 @@ export default function ChangePassword() {
           }}
         >
           {showPasswords ? <EyeOff size={17} /> : <Eye size={17} />}
-          {showPasswords ? "Hide passwords" : "Show passwords"}
+
+          {showPasswords
+            ? t("changePassword.hidePasswords")
+            : t("changePassword.showPasswords")}
         </button>
 
         {error && (
           <div style={{ color: "#b91c1c", marginBottom: "16px" }}>
-            <AlertCircle size={16} style={{ verticalAlign: "middle", marginRight: "6px" }} />
+            <AlertCircle
+              size={16}
+              style={{
+                verticalAlign: "middle",
+                marginRight: "6px",
+              }}
+            />
             {error}
           </div>
         )}
 
         {message && (
           <div style={{ color: "#15803d", marginBottom: "16px" }}>
-            <CheckCircle size={16} style={{ verticalAlign: "middle", marginRight: "6px" }} />
+            <CheckCircle
+              size={16}
+              style={{
+                verticalAlign: "middle",
+                marginRight: "6px",
+              }}
+            />
             {message}
           </div>
         )}
@@ -189,7 +229,9 @@ export default function ChangePassword() {
             cursor: loading ? "not-allowed" : "pointer",
           }}
         >
-          {loading ? "Updating..." : "Change Password"}
+          {loading
+            ? t("changePassword.updating")
+            : t("changePassword.submit")}
         </button>
       </form>
     </div>

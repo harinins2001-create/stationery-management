@@ -7,6 +7,7 @@ import { db } from "./firebaseAdmin.js";
 import {
   verifyToken,
   requireAdmin,
+  requireReceiptingAdmin,
 } from "./middleware/authMiddleware.js";
 
 import itemRoutes from "./routes/itemRoutes.js";
@@ -26,6 +27,8 @@ import warehouseIssuingRoutes from "./routes/warehouseIssuingRoutes.js";
 import warehouseBarcodeRoutes from "./routes/warehouseBarcodeRoutes.js";
 import warehouseReportRoutes from "./routes/warehouseReportRoutes.js";
 import userManagementRoutes from "./routes/userManagementRoutes.js";
+import customerRoutes from "./routes/customerRoutes.js";
+import invoiceRoutes from "./routes/invoiceRoutes.js";
 
 dotenv.config();
 
@@ -64,6 +67,20 @@ app.use("/api/warehouse/outlets", warehouseOutletRoutes);
 app.use("/api/warehouse/issuing", warehouseIssuingRoutes);
 app.use("/api/warehouse/barcodes", warehouseBarcodeRoutes);
 app.use("/api/warehouse/reports", warehouseReportRoutes);
+
+//Receipting Management
+app.use(
+  "/api/customers",
+  verifyToken,
+  requireReceiptingAdmin,
+  customerRoutes
+);
+app.use(
+  "/api/invoices",
+  verifyToken,
+  requireReceiptingAdmin,
+  invoiceRoutes
+);
 
 app.get("/", (req, res) => {
   res.json({

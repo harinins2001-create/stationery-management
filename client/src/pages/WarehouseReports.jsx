@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Download,
   Search,
@@ -14,6 +15,8 @@ import autoTable from "jspdf-autotable";
 import api from "../services/api";
 
 const WarehouseReports = () => {
+  const { t, i18n } = useTranslation();
+
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [report, setReport] = useState([]);
@@ -25,17 +28,23 @@ const WarehouseReports = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
+  const locale =
+    i18n.language?.startsWith("zh") ? "zh-CN" : "en-US";
+
   const formatNumber = (value) =>
-    Number(value || 0).toLocaleString("en-US");
+    Number(value || 0).toLocaleString(locale);
+
+  const formatDateTime = (date) =>
+    date.toLocaleString(locale);
 
   const generateReport = async () => {
     if (!startDate || !endDate) {
-      setError("Please select both start date and end date.");
+      setError(t("warehouseReports.selectBothDates"));
       return;
     }
 
     if (startDate > endDate) {
-      setError("Start date cannot be later than end date.");
+      setError(t("warehouseReports.invalidDateRange"));
       return;
     }
 
@@ -59,7 +68,7 @@ const WarehouseReports = () => {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Failed to generate warehouse report."
+          t("warehouseReports.generateError")
       );
     } finally {
       setLoading(false);
@@ -74,11 +83,17 @@ const WarehouseReports = () => {
 
   const paginatedReport = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return report.slice(startIndex, startIndex + itemsPerPage);
+
+    return report.slice(
+      startIndex,
+      startIndex + itemsPerPage
+    );
   }, [report, currentPage, itemsPerPage]);
 
   const firstItem =
-    report.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+    report.length === 0
+      ? 0
+      : (currentPage - 1) * itemsPerPage + 1;
 
   const lastItem = Math.min(
     currentPage * itemsPerPage,
@@ -138,12 +153,12 @@ const WarehouseReports = () => {
     const totals = getTotals();
 
     const headers = [
-      "Item Code",
-      "Item Name",
-      "Opening Stock",
-      "Stock Received",
-      "Stock Issued",
-      "Closing Stock",
+      t("warehouseReports.itemCode"),
+      t("warehouseReports.itemName"),
+      t("warehouseReports.openingStock"),
+      t("warehouseReports.stockReceived"),
+      t("warehouseReports.stockIssued"),
+      t("warehouseReports.closingStock"),
     ];
 
     const rows = getReportRows();
@@ -152,16 +167,22 @@ const WarehouseReports = () => {
       `"${String(value ?? "").replace(/"/g, '""')}"`;
 
     const csvContent = [
-      ["WAREHOUSE STOCK MOVEMENT REPORT"],
-      [`Report Period: ${startDate} to ${endDate}`],
-      [`Generated On: ${new Date().toLocaleString()}`],
-      [`Total Items: ${report.length}`],
+      [t("warehouseReports.reportTitle")],
+      [
+        `${t("warehouseReports.reportPeriod")}: ${startDate} ${t("warehouseReports.to")} ${endDate}`,
+      ],
+      [
+        `${t("warehouseReports.generatedOn")}: ${formatDateTime(new Date())}`,
+      ],
+      [
+        `${t("warehouseReports.totalItems")}: ${report.length}`,
+      ],
       [],
       headers,
       ...rows,
       [],
       [
-        "TOTAL",
+        t("warehouseReports.total"),
         "",
         totals.opening,
         totals.received,
@@ -203,28 +224,43 @@ const WarehouseReports = () => {
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(18);
-    doc.text("WAREHOUSE STOCK MOVEMENT REPORT", 14, 18);
+    doc.text(t("warehouseReports.reportTitle").toUpperCase(), 14, 18);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
-    doc.text(`Report Period: ${startDate} to ${endDate}`, 14, 26);
-    doc.text(`Generated On: ${new Date().toLocaleString()}`, 14, 32);
-    doc.text(`Total Items: ${report.length}`, 14, 38);
+
+    doc.text(
+      `${t("warehouseReports.reportPeriod")}: ${startDate} ${t("warehouseReports.to")} ${endDate}`,
+      14,
+      26
+    );
+
+    doc.text(
+      `${t("warehouseReports.generatedOn")}: ${formatDateTime(new Date())}`,
+      14,
+      32
+    );
+
+    doc.text(
+      `${t("warehouseReports.totalItems")}: ${report.length}`,
+      14,
+      38
+    );
 
     autoTable(doc, {
       startY: 45,
       head: [[
-        "Item Code",
-        "Item Name",
-        "Opening Stock",
-        "Stock Received",
-        "Stock Issued",
-        "Closing Stock",
+        t("warehouseReports.itemCode"),
+        t("warehouseReports.itemName"),
+        t("warehouseReports.openingStock"),
+        t("warehouseReports.stockReceived"),
+        t("warehouseReports.stockIssued"),
+        t("warehouseReports.closingStock"),
       ]],
       body: [
         ...getReportRows(),
         [
-          "TOTAL",
+          t("warehouseReports.total"),
           "",
           totals.opening,
           totals.received,
@@ -254,7 +290,10 @@ const WarehouseReports = () => {
         5: { halign: "right" },
       },
       didParseCell: (data) => {
-        if (data.row.index === report.length && data.section === "body") {
+        if (
+          data.row.index === report.length &&
+          data.section === "body"
+        ) {
           data.cell.styles.fontStyle = "bold";
           data.cell.styles.fillColor = [220, 230, 241];
         }
@@ -273,7 +312,7 @@ const WarehouseReports = () => {
       const pageHeight = doc.internal.pageSize.getHeight();
 
       doc.text(
-        `Warehouse Stock Movement Report | Page ${page} of ${pageCount}`,
+        `${t("warehouseReports.reportTitle")} | ${t("warehouseReports.page")} ${page} ${t("warehouseReports.of")} ${pageCount}`,
         pageWidth / 2,
         pageHeight - 8,
         { align: "center" }
@@ -316,15 +355,35 @@ const WarehouseReports = () => {
     const printWindow = window.open("", "_blank");
 
     if (!printWindow) {
-      alert("Please allow pop-ups to open the print preview.");
+      alert(t("warehouseReports.allowPopups"));
       return;
     }
+
+    const labels = {
+      title: t("warehouseReports.reportTitle"),
+      period: t("warehouseReports.reportPeriod"),
+      generatedOn: t("warehouseReports.generatedOn"),
+      totalItems: t("warehouseReports.totalItems"),
+      openingTotal: t("warehouseReports.totalOpeningStock"),
+      receivedTotal: t("warehouseReports.totalStockReceived"),
+      issuedTotal: t("warehouseReports.totalStockIssued"),
+      closingTotal: t("warehouseReports.totalClosingStock"),
+      itemCode: t("warehouseReports.itemCode"),
+      itemName: t("warehouseReports.itemName"),
+      opening: t("warehouseReports.openingStock"),
+      received: t("warehouseReports.stockReceived"),
+      issued: t("warehouseReports.stockIssued"),
+      closing: t("warehouseReports.closingStock"),
+      total: t("warehouseReports.total"),
+      footer: t("warehouseReports.printFooter"),
+    };
 
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Warehouse Stock Movement Report</title>
+          <meta charset="UTF-8" />
+          <title>${escapeHtml(labels.title)}</title>
           <style>
             * {
               box-sizing: border-box;
@@ -438,33 +497,33 @@ const WarehouseReports = () => {
 
         <body>
           <div class="header">
-            <h1>WAREHOUSE STOCK MOVEMENT REPORT</h1>
+            <h1>${escapeHtml(labels.title)}</h1>
             <div class="details">
-              <strong>Report Period:</strong>
-              ${escapeHtml(startDate)} to ${escapeHtml(endDate)}
+              <strong>${escapeHtml(labels.period)}:</strong>
+              ${escapeHtml(startDate)} ${escapeHtml(t("warehouseReports.to"))} ${escapeHtml(endDate)}
               <br />
-              <strong>Generated On:</strong>
-              ${escapeHtml(new Date().toLocaleString())}
+              <strong>${escapeHtml(labels.generatedOn)}:</strong>
+              ${escapeHtml(formatDateTime(new Date()))}
               <br />
-              <strong>Total Items:</strong> ${report.length}
+              <strong>${escapeHtml(labels.totalItems)}:</strong> ${report.length}
             </div>
           </div>
 
           <div class="summary">
             <div class="summary-box">
-              <span>Total Opening Stock</span>
+              <span>${escapeHtml(labels.openingTotal)}</span>
               <strong>${formatNumber(totals.opening)}</strong>
             </div>
             <div class="summary-box">
-              <span>Total Stock Received</span>
+              <span>${escapeHtml(labels.receivedTotal)}</span>
               <strong>${formatNumber(totals.received)}</strong>
             </div>
             <div class="summary-box">
-              <span>Total Stock Issued</span>
+              <span>${escapeHtml(labels.issuedTotal)}</span>
               <strong>${formatNumber(totals.issued)}</strong>
             </div>
             <div class="summary-box">
-              <span>Total Closing Stock</span>
+              <span>${escapeHtml(labels.closingTotal)}</span>
               <strong>${formatNumber(totals.closing)}</strong>
             </div>
           </div>
@@ -472,12 +531,12 @@ const WarehouseReports = () => {
           <table>
             <thead>
               <tr>
-                <th>Item Code</th>
-                <th>Item Name</th>
-                <th class="number">Opening Stock</th>
-                <th class="number">Stock Received</th>
-                <th class="number">Stock Issued</th>
-                <th class="number">Closing Stock</th>
+                <th>${escapeHtml(labels.itemCode)}</th>
+                <th>${escapeHtml(labels.itemName)}</th>
+                <th class="number">${escapeHtml(labels.opening)}</th>
+                <th class="number">${escapeHtml(labels.received)}</th>
+                <th class="number">${escapeHtml(labels.issued)}</th>
+                <th class="number">${escapeHtml(labels.closing)}</th>
               </tr>
             </thead>
 
@@ -487,7 +546,7 @@ const WarehouseReports = () => {
 
             <tfoot>
               <tr>
-                <td>TOTAL</td>
+                <td>${escapeHtml(labels.total)}</td>
                 <td></td>
                 <td class="number">${formatNumber(totals.opening)}</td>
                 <td class="number">${formatNumber(totals.received)}</td>
@@ -498,7 +557,7 @@ const WarehouseReports = () => {
           </table>
 
           <div class="footer">
-            Warehouse Management System | Stock Movement Report
+            ${escapeHtml(labels.footer)}
           </div>
 
           <script>
@@ -519,25 +578,24 @@ const WarehouseReports = () => {
 
   return (
     <div className="p-6 space-y-6">
+
+      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-800">
-          Warehouse Reports
-        </h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Generate and export warehouse stock movement reports.
-        </p>
+        
       </div>
 
+      {/* Report Period */}
       <div className="bg-white rounded-xl shadow-sm border p-5">
         <h2 className="font-semibold text-gray-700 mb-4">
-          Select Report Period
+          {t("warehouseReports.selectPeriod")}
         </h2>
 
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <label className="block text-sm font-medium mb-1">
-              Start Date
+              {t("warehouseReports.startDate")}
             </label>
+
             <input
               type="date"
               value={startDate}
@@ -548,8 +606,9 @@ const WarehouseReports = () => {
 
           <div>
             <label className="block text-sm font-medium mb-1">
-              End Date
+              {t("warehouseReports.endDate")}
             </label>
+
             <input
               type="date"
               value={endDate}
@@ -564,25 +623,32 @@ const WarehouseReports = () => {
             className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg flex items-center gap-2 disabled:opacity-50"
           >
             <Search size={18} />
-            {loading ? "Generating..." : "Generate Report"}
+            {loading
+              ? t("warehouseReports.generating")
+              : t("warehouseReports.generateReport")}
           </button>
         </div>
 
         {error && (
-          <p className="text-red-600 text-sm mt-3">{error}</p>
+          <p className="text-red-600 text-sm mt-3">
+            {error}
+          </p>
         )}
       </div>
 
+      {/* Generated Report */}
       {generated && (
         <div className="bg-white rounded-xl shadow-sm border">
+
           <div className="p-5 flex flex-wrap justify-between items-center gap-3">
             <div>
               <h2 className="font-semibold text-gray-800 flex items-center gap-2">
                 <FileText size={19} />
-                Stock Movement Report
+                {t("warehouseReports.stockMovementReport")}
               </h2>
+
               <p className="text-sm text-gray-500 mt-1">
-                {startDate} to {endDate}
+                {startDate} {t("warehouseReports.to")} {endDate}
               </p>
             </div>
 
@@ -593,7 +659,7 @@ const WarehouseReports = () => {
                 className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 disabled:opacity-50"
               >
                 <FileSpreadsheet size={18} />
-                Export CSV
+                {t("warehouseReports.exportCSV")}
               </button>
 
               <button
@@ -602,7 +668,7 @@ const WarehouseReports = () => {
                 className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 disabled:opacity-50"
               >
                 <Download size={18} />
-                Download PDF
+                {t("warehouseReports.downloadPDF")}
               </button>
 
               <button
@@ -611,29 +677,50 @@ const WarehouseReports = () => {
                 className="bg-gray-700 hover:bg-gray-800 text-white px-4 py-2 rounded-lg flex items-center gap-2 disabled:opacity-50"
               >
                 <Printer size={18} />
-                Print Preview
+                {t("warehouseReports.printPreview")}
               </button>
             </div>
           </div>
 
+          {/* Report Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-gray-100 text-gray-700">
                 <tr>
-                  <th className="px-4 py-3">Item Code</th>
-                  <th className="px-4 py-3">Item Name</th>
-                  <th className="px-4 py-3 text-right">Opening Stock</th>
-                  <th className="px-4 py-3 text-right">Stock Received</th>
-                  <th className="px-4 py-3 text-right">Stock Issued</th>
-                  <th className="px-4 py-3 text-right">Closing Stock</th>
+                  <th className="px-4 py-3">
+                    {t("warehouseReports.itemCode")}
+                  </th>
+
+                  <th className="px-4 py-3">
+                    {t("warehouseReports.itemName")}
+                  </th>
+
+                  <th className="px-4 py-3 text-right">
+                    {t("warehouseReports.openingStock")}
+                  </th>
+
+                  <th className="px-4 py-3 text-right">
+                    {t("warehouseReports.stockReceived")}
+                  </th>
+
+                  <th className="px-4 py-3 text-right">
+                    {t("warehouseReports.stockIssued")}
+                  </th>
+
+                  <th className="px-4 py-3 text-right">
+                    {t("warehouseReports.closingStock")}
+                  </th>
                 </tr>
               </thead>
 
               <tbody>
                 {report.length === 0 ? (
                   <tr>
-                    <td colSpan="6" className="text-center py-8 text-gray-500">
-                      No warehouse items found.
+                    <td
+                      colSpan="6"
+                      className="text-center py-8 text-gray-500"
+                    >
+                      {t("warehouseReports.noItems")}
                     </td>
                   </tr>
                 ) : (
@@ -642,19 +729,26 @@ const WarehouseReports = () => {
                       key={item.itemCode || index}
                       className="border-t hover:bg-gray-50"
                     >
-                      <td className="px-4 py-3">{item.itemCode}</td>
+                      <td className="px-4 py-3">
+                        {item.itemCode}
+                      </td>
+
                       <td className="px-4 py-3">
                         {item.itemName ?? item.name}
                       </td>
+
                       <td className="px-4 py-3 text-right">
                         {formatNumber(item.openingStock)}
                       </td>
+
                       <td className="px-4 py-3 text-right">
                         {formatNumber(item.stockReceived)}
                       </td>
+
                       <td className="px-4 py-3 text-right">
                         {formatNumber(item.stockIssued)}
                       </td>
+
                       <td className="px-4 py-3 text-right font-semibold">
                         {formatNumber(item.closingStock)}
                       </td>
@@ -666,17 +760,24 @@ const WarehouseReports = () => {
               {report.length > 0 && (
                 <tfoot className="bg-gray-100 font-semibold border-t">
                   <tr>
-                    <td className="px-4 py-3">TOTAL</td>
+                    <td className="px-4 py-3">
+                      {t("warehouseReports.total")}
+                    </td>
+
                     <td></td>
+
                     <td className="px-4 py-3 text-right">
                       {formatNumber(totals.opening)}
                     </td>
+
                     <td className="px-4 py-3 text-right">
                       {formatNumber(totals.received)}
                     </td>
+
                     <td className="px-4 py-3 text-right">
                       {formatNumber(totals.issued)}
                     </td>
+
                     <td className="px-4 py-3 text-right">
                       {formatNumber(totals.closing)}
                     </td>
@@ -689,8 +790,12 @@ const WarehouseReports = () => {
           {/* Pagination */}
           {report.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-4 p-4 border-t">
+
               <div className="flex items-center gap-2 text-sm text-gray-600">
-                <span>Rows per page:</span>
+                <span>
+                  {t("warehouseReports.rowsPerPage")}
+                </span>
+
                 <select
                   value={itemsPerPage}
                   onChange={(e) =>
@@ -706,17 +811,24 @@ const WarehouseReports = () => {
               </div>
 
               <div className="text-sm text-gray-600">
-                Showing {firstItem}–{lastItem} of {report.length} records
+                {t("warehouseReports.showing", {
+                  firstItem,
+                  lastItem,
+                  totalItems: report.length,
+                })}
               </div>
 
               <div className="flex items-center gap-1">
                 <button
                   onClick={() =>
-                    setCurrentPage((page) => Math.max(1, page - 1))
+                    setCurrentPage((page) =>
+                      Math.max(1, page - 1)
+                    )
                   }
                   disabled={currentPage === 1}
                   className="p-2 border rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                  aria-label="Previous page"
+                  aria-label={t("warehouseReports.previousPage")}
+                  title={t("warehouseReports.previousPage")}
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -743,7 +855,8 @@ const WarehouseReports = () => {
                   }
                   disabled={currentPage === totalPages}
                   className="p-2 border rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                  aria-label="Next page"
+                  aria-label={t("warehouseReports.nextPage")}
+                  title={t("warehouseReports.nextPage")}
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -752,7 +865,7 @@ const WarehouseReports = () => {
           )}
 
           <div className="p-4 border-t text-sm text-gray-500">
-            Total items: {report.length}
+            {t("warehouseReports.totalItems")}: {report.length}
           </div>
         </div>
       )}

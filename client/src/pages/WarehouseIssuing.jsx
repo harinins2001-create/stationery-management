@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Barcode,
   RefreshCw,
@@ -28,6 +29,8 @@ function Pagination({
   lastItem,
   totalItems,
 }) {
+  const { t } = useTranslation();
+
   const startPage = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
   const endPage = Math.min(totalPages, startPage + 4);
   const pages = [];
@@ -39,7 +42,8 @@ function Pagination({
   return (
     <div className="issue-pagination">
       <div className="issue-pagination-info">
-        <span>Rows per page:</span>
+        <span>{t("warehouseIssuing.rowsPerPage")}</span>
+
         <select
           value={itemsPerPage}
           onChange={(e) => onItemsPerPageChange(Number(e.target.value))}
@@ -52,7 +56,11 @@ function Pagination({
         </select>
 
         <span>
-          Showing {firstItem}-{lastItem} of {totalItems} records
+          {t("warehouseIssuing.showing", {
+            firstItem,
+            lastItem,
+            totalItems,
+          })}
         </span>
       </div>
 
@@ -61,9 +69,10 @@ function Pagination({
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
+          aria-label={t("warehouseIssuing.previousPage")}
         >
           <ChevronLeft size={16} />
-          Previous
+          {t("warehouseIssuing.previous")}
         </button>
 
         {pages.map((page) => (
@@ -81,8 +90,9 @@ function Pagination({
           type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
+          aria-label={t("warehouseIssuing.nextPage")}
         >
-          Next
+          {t("warehouseIssuing.next")}
           <ChevronRight size={16} />
         </button>
       </div>
@@ -91,6 +101,8 @@ function Pagination({
 }
 
 export default function WarehouseIssuing() {
+  const { t } = useTranslation();
+
   const [outlets, setOutlets] = useState([]);
   const [items, setItems] = useState([]);
   const [issues, setIssues] = useState([]);
@@ -114,7 +126,6 @@ export default function WarehouseIssuing() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
-  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
@@ -125,11 +136,12 @@ export default function WarehouseIssuing() {
     setError("");
 
     try {
-      const [outletResponse, itemResponse, issueResponse] = await Promise.all([
-        api.get("/api/warehouse/outlets"),
-        api.get("/api/warehouse/items"),
-        api.get("/api/warehouse/issuing"),
-      ]);
+      const [outletResponse, itemResponse, issueResponse] =
+        await Promise.all([
+          api.get("/api/warehouse/outlets"),
+          api.get("/api/warehouse/items"),
+          api.get("/api/warehouse/issuing"),
+        ]);
 
       setOutlets(getList(outletResponse, "outlets"));
       setItems(getList(itemResponse, "items"));
@@ -137,7 +149,7 @@ export default function WarehouseIssuing() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Failed to load warehouse issuing information."
+          t("warehouseIssuing.loadError")
       );
     } finally {
       setLoading(false);
@@ -154,7 +166,7 @@ export default function WarehouseIssuing() {
     if (!barcode) return;
 
     if (barcodes.includes(barcode)) {
-      setError("This barcode has already been scanned.");
+      setError(t("warehouseIssuing.duplicateBarcode"));
       setBarcodeInput("");
       return;
     }
@@ -172,7 +184,9 @@ export default function WarehouseIssuing() {
   };
 
   const removeBarcode = (barcode) => {
-    setBarcodes((previous) => previous.filter((value) => value !== barcode));
+    setBarcodes((previous) =>
+      previous.filter((value) => value !== barcode)
+    );
   };
 
   const resetForm = () => {
@@ -193,25 +207,30 @@ export default function WarehouseIssuing() {
     setSuccess("");
 
     if (!outletCode || !issuedBy.trim() || !issueDate) {
-      setError("Please complete the outlet, date and issued by fields.");
+      setError(t("warehouseIssuing.requiredFields"));
       return;
     }
 
     if (
       issueMethod === "manual" &&
-      (!itemId || !Number.isInteger(Number(quantity)) || Number(quantity) <= 0)
+      (!itemId ||
+        !Number.isInteger(Number(quantity)) ||
+        Number(quantity) <= 0)
     ) {
-      setError("Please select an item and enter a valid whole-number quantity.");
+      setError(t("warehouseIssuing.invalidItemQuantity"));
       return;
     }
 
-    if (issueMethod === "manual" && Number(quantity) > Number(selectedItem?.currentStock ?? 0)) {
-      setError("Issued quantity cannot exceed available stock.");
+    if (
+      issueMethod === "manual" &&
+      Number(quantity) > Number(selectedItem?.currentStock ?? 0)
+    ) {
+      setError(t("warehouseIssuing.insufficientStock"));
       return;
     }
 
     if (issueMethod === "barcode" && barcodes.length === 0) {
-      setError("Please scan at least one barcode.");
+      setError(t("warehouseIssuing.scanAtLeastOne"));
       return;
     }
 
@@ -233,17 +252,26 @@ export default function WarehouseIssuing() {
     setSaving(true);
 
     try {
-      const response = await api.post("/api/warehouse/issuing", payload);
+      const response = await api.post(
+        "/api/warehouse/issuing",
+        payload
+      );
+
       const data = response.data ?? response;
 
       setSuccess(
-        `Stock issued successfully. Issue No: ${data.issue?.issueNumber || ""}`
+        t("warehouseIssuing.issueSuccess", {
+          issueNumber: data.issue?.issueNumber || "",
+        })
       );
 
       resetForm();
       await loadData();
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to issue stock.");
+      setError(
+        err.response?.data?.message ||
+          t("warehouseIssuing.saveError")
+      );
     } finally {
       setSaving(false);
     }
@@ -286,7 +314,10 @@ export default function WarehouseIssuing() {
 
   const paginatedIssues = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredIssues.slice(startIndex, startIndex + itemsPerPage);
+    return filteredIssues.slice(
+      startIndex,
+      startIndex + itemsPerPage
+    );
   }, [filteredIssues, currentPage, itemsPerPage]);
 
   const firstItem =
@@ -336,6 +367,20 @@ export default function WarehouseIssuing() {
   const selectedOutlet = outlets.find(
     (outlet) => outlet.outletCode === outletCode
   );
+
+  const issueHeadings = [
+    t("warehouseIssuing.issueNumber"),
+    t("warehouseIssuing.date"),
+    t("warehouseIssuing.outletCode"),
+    t("warehouseIssuing.shopName"),
+    t("warehouseIssuing.itemCode"),
+    t("warehouseIssuing.itemName"),
+    t("warehouseIssuing.issuedQty"),
+    t("warehouseIssuing.issuedBy"),
+    t("warehouseIssuing.issueReference"),
+    t("warehouseIssuing.remarks"),
+    t("warehouseIssuing.method"),
+  ];
 
   return (
     <div style={{ padding: "24px", maxWidth: "1400px", margin: "auto" }}>
@@ -434,7 +479,7 @@ export default function WarehouseIssuing() {
           }}
         >
           <RefreshCw size={15} />
-          <span>Refresh</span>
+          <span>{t("warehouseIssuing.refresh")}</span>
         </button>
       </div>
 
@@ -467,7 +512,9 @@ export default function WarehouseIssuing() {
       )}
 
       <section style={cardStyle}>
-        <h3 style={{ marginTop: 0 }}>Stock Issue</h3>
+        <h3 style={{ marginTop: 0 }}>
+          {t("warehouseIssuing.stockIssue")}
+        </h3>
 
         <form onSubmit={handleSubmit}>
           <div
@@ -478,7 +525,9 @@ export default function WarehouseIssuing() {
             }}
           >
             <div>
-              <label style={labelStyle}>Date *</label>
+              <label style={labelStyle}>
+                {t("warehouseIssuing.dateRequired")}
+              </label>
               <input
                 type="date"
                 value={issueDate}
@@ -489,14 +538,18 @@ export default function WarehouseIssuing() {
             </div>
 
             <div>
-              <label style={labelStyle}>Outlet Code *</label>
+              <label style={labelStyle}>
+                {t("warehouseIssuing.outletCodeRequired")}
+              </label>
               <select
                 value={outletCode}
                 onChange={(e) => setOutletCode(e.target.value)}
                 style={fieldStyle}
                 required
               >
-                <option value="">Select Outlet</option>
+                <option value="">
+                  {t("warehouseIssuing.selectOutlet")}
+                </option>
                 {outlets.map((outlet) => (
                   <option key={outlet.outletCode} value={outlet.outletCode}>
                     {outlet.outletCode}
@@ -506,21 +559,25 @@ export default function WarehouseIssuing() {
             </div>
 
             <div>
-              <label style={labelStyle}>Shop Name</label>
+              <label style={labelStyle}>
+                {t("warehouseIssuing.shopName")}
+              </label>
               <input
                 value={selectedOutlet?.shopName || ""}
                 readOnly
-                placeholder="Automatically displayed"
+                placeholder={t("warehouseIssuing.autoDisplayed")}
                 style={{ ...fieldStyle, background: "#f3f4f6" }}
               />
             </div>
 
             <div>
-              <label style={labelStyle}>Issued By *</label>
+              <label style={labelStyle}>
+                {t("warehouseIssuing.issuedByRequired")}
+              </label>
               <input
                 value={issuedBy}
                 onChange={(e) => setIssuedBy(e.target.value)}
-                placeholder="Enter staff name"
+                placeholder={t("warehouseIssuing.enterStaffName")}
                 style={fieldStyle}
                 required
               />
@@ -528,7 +585,10 @@ export default function WarehouseIssuing() {
           </div>
 
           <div style={{ marginTop: "22px" }}>
-            <label style={labelStyle}>Issuing Method</label>
+            <label style={labelStyle}>
+              {t("warehouseIssuing.issuingMethod")}
+            </label>
+
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
               <button
                 type="button"
@@ -542,10 +602,11 @@ export default function WarehouseIssuing() {
                   width: "auto",
                   cursor: "pointer",
                   background: issueMethod === "manual" ? "#dbeafe" : "#fff",
-                  borderColor: issueMethod === "manual" ? "#2563eb" : "#d1d5db",
+                  borderColor:
+                    issueMethod === "manual" ? "#2563eb" : "#d1d5db",
                 }}
               >
-                Manual Issue
+                {t("warehouseIssuing.manualIssue")}
               </button>
 
               <button
@@ -566,7 +627,7 @@ export default function WarehouseIssuing() {
                 }}
               >
                 <Barcode size={16} style={{ verticalAlign: "middle" }} />{" "}
-                Barcode Issue
+                {t("warehouseIssuing.barcodeIssue")}
               </button>
             </div>
           </div>
@@ -581,14 +642,18 @@ export default function WarehouseIssuing() {
               }}
             >
               <div>
-                <label style={labelStyle}>Item Code *</label>
+                <label style={labelStyle}>
+                  {t("warehouseIssuing.itemCodeRequired")}
+                </label>
                 <select
                   value={itemId}
                   onChange={(e) => setItemId(e.target.value)}
                   style={fieldStyle}
                   required
                 >
-                  <option value="">Select Item Code</option>
+                  <option value="">
+                    {t("warehouseIssuing.selectItemCode")}
+                  </option>
                   {items.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.itemCode}
@@ -598,34 +663,40 @@ export default function WarehouseIssuing() {
               </div>
 
               <div>
-                <label style={labelStyle}>Item Name</label>
+                <label style={labelStyle}>
+                  {t("warehouseIssuing.itemName")}
+                </label>
                 <input
                   value={selectedItem?.name || ""}
                   readOnly
-                  placeholder="Automatically displayed"
+                  placeholder={t("warehouseIssuing.autoDisplayed")}
                   style={{ ...fieldStyle, background: "#f3f4f6" }}
                 />
               </div>
 
               <div>
-                <label style={labelStyle}>Available Stock</label>
+                <label style={labelStyle}>
+                  {t("warehouseIssuing.availableStock")}
+                </label>
                 <input
                   value={selectedItem?.currentStock ?? ""}
                   readOnly
-                  placeholder="Select an item"
+                  placeholder={t("warehouseIssuing.selectItem")}
                   style={{ ...fieldStyle, background: "#f3f4f6" }}
                 />
               </div>
 
               <div>
-                <label style={labelStyle}>Issued Qty *</label>
+                <label style={labelStyle}>
+                  {t("warehouseIssuing.issuedQtyRequired")}
+                </label>
                 <input
                   type="number"
                   min="1"
                   max={selectedItem?.currentStock ?? undefined}
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
-                  placeholder="Enter quantity"
+                  placeholder={t("warehouseIssuing.enterQuantity")}
                   style={fieldStyle}
                   required
                 />
@@ -633,23 +704,29 @@ export default function WarehouseIssuing() {
             </div>
           ) : (
             <div style={{ marginTop: "18px" }}>
-              <label style={labelStyle}>Scan Barcode *</label>
+              <label style={labelStyle}>
+                {t("warehouseIssuing.scanBarcodeRequired")}
+              </label>
+
               <input
                 value={barcodeInput}
                 onChange={(e) => setBarcodeInput(e.target.value)}
                 onKeyDown={handleBarcodeKeyDown}
-                placeholder="Scan barcode and press Enter"
+                placeholder={t("warehouseIssuing.scanBarcodePlaceholder")}
                 style={fieldStyle}
                 autoFocus
               />
 
               <p style={{ color: "#6b7280", fontSize: "13px" }}>
-                Connect a USB barcode scanner or type a barcode and press Enter.
-                Scan barcodes for one item at a time.
+                {t("warehouseIssuing.barcodeInstructions")}
               </p>
 
               <div style={{ marginTop: "12px" }}>
-                <strong>Scanned Units: {barcodes.length}</strong>
+                <strong>
+                  {t("warehouseIssuing.scannedUnits", {
+                    count: barcodes.length,
+                  })}
+                </strong>
 
                 {barcodes.map((barcode) => (
                   <div
@@ -669,7 +746,8 @@ export default function WarehouseIssuing() {
                     <button
                       type="button"
                       onClick={() => removeBarcode(barcode)}
-                      title="Remove barcode"
+                      title={t("warehouseIssuing.removeBarcode")}
+                      aria-label={t("warehouseIssuing.removeBarcode")}
                       style={{
                         border: 0,
                         background: "transparent",
@@ -694,21 +772,25 @@ export default function WarehouseIssuing() {
             }}
           >
             <div>
-              <label style={labelStyle}>Issue Reference</label>
+              <label style={labelStyle}>
+                {t("warehouseIssuing.issueReference")}
+              </label>
               <input
                 value={issueReference}
                 onChange={(e) => setIssueReference(e.target.value)}
-                placeholder="Enter issue reference"
+                placeholder={t("warehouseIssuing.enterIssueReference")}
                 style={fieldStyle}
               />
             </div>
 
             <div>
-              <label style={labelStyle}>Remarks</label>
+              <label style={labelStyle}>
+                {t("warehouseIssuing.remarks")}
+              </label>
               <input
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
-                placeholder="Enter remarks"
+                placeholder={t("warehouseIssuing.enterRemarks")}
                 style={fieldStyle}
               />
             </div>
@@ -728,7 +810,9 @@ export default function WarehouseIssuing() {
               }}
             >
               <PackageCheck size={16} style={{ verticalAlign: "middle" }} />{" "}
-              {saving ? "Issuing..." : "Issue Stock"}
+              {saving
+                ? t("warehouseIssuing.issuing")
+                : t("warehouseIssuing.issueStock")}
             </button>
 
             <button
@@ -742,14 +826,16 @@ export default function WarehouseIssuing() {
                 cursor: "pointer",
               }}
             >
-              Clear
+              {t("warehouseIssuing.clear")}
             </button>
           </div>
         </form>
       </section>
 
       <section style={cardStyle}>
-        <h3 style={{ marginTop: 0 }}>Stock Issue History</h3>
+        <h3 style={{ marginTop: 0 }}>
+          {t("warehouseIssuing.stockIssueHistory")}
+        </h3>
 
         <div
           style={{
@@ -760,7 +846,10 @@ export default function WarehouseIssuing() {
           }}
         >
           <div>
-            <label style={labelStyle}>Search</label>
+            <label style={labelStyle}>
+              {t("warehouseIssuing.search")}
+            </label>
+
             <div style={{ position: "relative" }}>
               <Search
                 size={16}
@@ -771,17 +860,20 @@ export default function WarehouseIssuing() {
                   color: "#6b7280",
                 }}
               />
+
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search issue, item, outlet..."
+                placeholder={t("warehouseIssuing.searchPlaceholder")}
                 style={{ ...fieldStyle, paddingLeft: "34px" }}
               />
             </div>
           </div>
 
           <div>
-            <label style={labelStyle}>From Date</label>
+            <label style={labelStyle}>
+              {t("warehouseIssuing.fromDate")}
+            </label>
             <input
               type="date"
               value={fromDate}
@@ -791,7 +883,9 @@ export default function WarehouseIssuing() {
           </div>
 
           <div>
-            <label style={labelStyle}>To Date</label>
+            <label style={labelStyle}>
+              {t("warehouseIssuing.toDate")}
+            </label>
             <input
               type="date"
               value={toDate}
@@ -811,19 +905,7 @@ export default function WarehouseIssuing() {
           >
             <thead>
               <tr style={{ background: "#f3f4f6", textAlign: "left" }}>
-                {[
-                  "Issue No.",
-                  "Date",
-                  "Outlet Code",
-                  "Shop Name",
-                  "Item Code",
-                  "Item Name",
-                  "Issued Qty",
-                  "Issued By",
-                  "Issue Reference",
-                  "Remarks",
-                  "Method",
-                ].map((heading) => (
+                {issueHeadings.map((heading) => (
                   <th
                     key={heading}
                     style={{
@@ -840,8 +922,11 @@ export default function WarehouseIssuing() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="11" style={{ padding: "25px", textAlign: "center" }}>
-                    Loading stock issue history...
+                  <td
+                    colSpan="11"
+                    style={{ padding: "25px", textAlign: "center" }}
+                  >
+                    {t("warehouseIssuing.loadingHistory")}
                   </td>
                 </tr>
               ) : paginatedIssues.length === 0 ? (
@@ -854,7 +939,7 @@ export default function WarehouseIssuing() {
                       color: "#6b7280",
                     }}
                   >
-                    No stock issue records found.
+                    {t("warehouseIssuing.noRecords")}
                   </td>
                 </tr>
               ) : (

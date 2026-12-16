@@ -1,9 +1,12 @@
 
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Send, Package } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Plus, Trash2, Send } from "lucide-react";
 import api from "../services/api";
 
 export default function DepartmentRequests() {
+  const { t } = useTranslation();
+
   const [catalogue, setCatalogue] = useState([]);
   const [requestedBy, setRequestedBy] = useState("");
   const [requiredDate, setRequiredDate] = useState("");
@@ -28,7 +31,8 @@ export default function DepartmentRequests() {
       setCatalogue(response.data.items || []);
     } catch (err) {
       setError(
-        err.response?.data?.message || "Unable to load stationery catalogue."
+        err.response?.data?.message ||
+          t("departmentRequests.errors.catalogueLoadFailed")
       );
     } finally {
       setLoading(false);
@@ -57,12 +61,12 @@ export default function DepartmentRequests() {
     setSuccess("");
 
     if (!requestedBy.trim() || !requiredDate || !purpose.trim()) {
-      setError("Please complete all required fields.");
+      setError(t("departmentRequests.errors.requiredFields"));
       return;
     }
 
     if (requestItems.length === 0) {
-      setError("Please add at least one stationery item.");
+      setError(t("departmentRequests.errors.addAtLeastOneItem"));
       return;
     }
 
@@ -74,13 +78,14 @@ export default function DepartmentRequests() {
     );
 
     if (invalidItem) {
-      setError("Select an item and enter a valid whole-number quantity for every row.");
+      setError(t("departmentRequests.errors.invalidItemQuantity"));
       return;
     }
 
     const selectedIds = requestItems.map((item) => item.itemId);
+
     if (new Set(selectedIds).size !== selectedIds.length) {
-      setError("Please select each stationery item only once.");
+      setError(t("departmentRequests.errors.duplicateItems"));
       return;
     }
 
@@ -98,7 +103,8 @@ export default function DepartmentRequests() {
         })),
       });
 
-      setSuccess("Your stationery request has been submitted successfully.");
+      setSuccess(t("departmentRequests.success.submitted"));
+
       setRequestedBy("");
       setRequiredDate("");
       setPurpose("");
@@ -106,7 +112,8 @@ export default function DepartmentRequests() {
       setRequestItems([{ itemId: "", quantity: 1 }]);
     } catch (err) {
       setError(
-        err.response?.data?.message || "Unable to submit your request."
+        err.response?.data?.message ||
+          t("departmentRequests.errors.submitFailed")
       );
     } finally {
       setSubmitting(false);
@@ -114,6 +121,7 @@ export default function DepartmentRequests() {
   };
 
   const today = new Date();
+
   const localToday = [
     today.getFullYear(),
     String(today.getMonth() + 1).padStart(2, "0"),
@@ -122,9 +130,7 @@ export default function DepartmentRequests() {
 
   return (
     <div className="w-full max-w-[1600px] mx-auto space-y-6 px-5 py-6 sm:px-7 lg:px-10">
-      <div>
-        
-      </div>
+      <div></div>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -140,25 +146,27 @@ export default function DepartmentRequests() {
 
       {loading ? (
         <div className="rounded-xl bg-white p-8 text-center text-gray-500 shadow-sm">
-          Loading stationery catalogue...
+          {t("departmentRequests.loading")}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="rounded-xl bg-white p-6 shadow-sm">
             <h2 className="mb-5 text-lg font-semibold text-gray-800">
-              Request Information
+              {t("departmentRequests.requestInformation")}
             </h2>
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Requested By <span className="text-red-500">*</span>
+                  {t("departmentRequests.requestedBy")}{" "}
+                  <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   type="text"
                   value={requestedBy}
                   onChange={(e) => setRequestedBy(e.target.value)}
-                  placeholder="Enter employee name"
+                  placeholder={t("departmentRequests.employeePlaceholder")}
                   required
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
@@ -166,8 +174,10 @@ export default function DepartmentRequests() {
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Required Date <span className="text-red-500">*</span>
+                  {t("departmentRequests.requiredDate")}{" "}
+                  <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   type="date"
                   value={requiredDate}
@@ -180,13 +190,15 @@ export default function DepartmentRequests() {
 
               <div className="md:col-span-2">
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Purpose <span className="text-red-500">*</span>
+                  {t("departmentRequests.purpose")}{" "}
+                  <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   type="text"
                   value={purpose}
                   onChange={(e) => setPurpose(e.target.value)}
-                  placeholder="Reason for requesting stationery"
+                  placeholder={t("departmentRequests.purposePlaceholder")}
                   required
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
@@ -194,13 +206,14 @@ export default function DepartmentRequests() {
 
               <div className="md:col-span-2">
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Additional Remarks
+                  {t("departmentRequests.additionalRemarks")}
                 </label>
+
                 <textarea
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
                   rows="3"
-                  placeholder="Any additional information (optional)"
+                  placeholder={t("departmentRequests.remarksPlaceholder")}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
@@ -211,10 +224,11 @@ export default function DepartmentRequests() {
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-gray-800">
-                  Requested Stationery
+                  {t("departmentRequests.requestedStationery")}
                 </h2>
+
                 <p className="text-sm text-gray-500">
-                  Select stationery items and enter the required quantities.
+                  {t("departmentRequests.selectItemsDescription")}
                 </p>
               </div>
 
@@ -224,14 +238,13 @@ export default function DepartmentRequests() {
                 className="flex items-center gap-2 rounded-lg bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100"
               >
                 <Plus size={16} />
-                Add Item
+                {t("departmentRequests.addItem")}
               </button>
             </div>
 
             {catalogue.length === 0 ? (
               <div className="rounded-lg bg-amber-50 p-4 text-sm text-amber-700">
-                No active stationery items are currently available.
-                Please contact the administrator.
+                {t("departmentRequests.noCatalogueItems")}
               </div>
             ) : (
               <div className="space-y-4">
@@ -247,8 +260,9 @@ export default function DepartmentRequests() {
                     >
                       <div className="md:col-span-7">
                         <label className="mb-1 block text-sm font-medium text-gray-700">
-                          Stationery Item
+                          {t("departmentRequests.stationeryItem")}
                         </label>
+
                         <select
                           value={item.itemId}
                           onChange={(e) =>
@@ -257,34 +271,32 @@ export default function DepartmentRequests() {
                           required
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
                         >
-                          <option value="">Select an item</option>
+                          <option value="">
+                            {t("departmentRequests.selectItem")}
+                          </option>
+
                           {catalogue.map((catalogueItem) => (
                             <option
                               key={catalogueItem.id}
                               value={catalogueItem.id}
-                              disabled={
-                                requestItems.some(
-                                  (row, rowIndex) =>
-                                    rowIndex !== index &&
-                                    row.itemId === catalogueItem.id
-                                )
-                              }
+                              disabled={requestItems.some(
+                                (row, rowIndex) =>
+                                  rowIndex !== index &&
+                                  row.itemId === catalogueItem.id
+                              )}
                             >
                               {catalogueItem.name}
                             </option>
                           ))}
                         </select>
-                        {selectedItem && (
-                          <p className="mt-1 text-xs text-gray-500">
-                            Unit: {selectedItem.unit}
-                          </p>
-                        )}
+
                       </div>
 
                       <div className="md:col-span-3">
                         <label className="mb-1 block text-sm font-medium text-gray-700">
-                          Quantity
+                          {t("departmentRequests.quantity")}
                         </label>
+
                         <input
                           type="number"
                           min="1"
@@ -306,7 +318,7 @@ export default function DepartmentRequests() {
                           className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Trash2 size={16} />
-                          Remove
+                          {t("departmentRequests.remove")}
                         </button>
                       </div>
                     </div>
@@ -323,7 +335,9 @@ export default function DepartmentRequests() {
               className="flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={17} />
-              {submitting ? "Submitting..." : "Submit Request"}
+              {submitting
+                ? t("departmentRequests.submitting")
+                : t("departmentRequests.submitRequest")}
             </button>
           </div>
         </form>

@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { signOut } from "firebase/auth";
@@ -19,7 +20,6 @@ import {
   FilePlus,
   History,
   LogOut,
-  Menu,
   Warehouse,
   Users,
   Lock,
@@ -28,55 +28,73 @@ import {
 } from "lucide-react";
 
 const stationeryNavigation = [
-  { name: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
-  { name: "Item Management", icon: Package, path: "/items" },
-  { name: "Supplier Management", icon: Truck, path: "/suppliers" },
-  { name: "Purchase Orders", icon: ShoppingCart, path: "/purchase-orders" },
-  { name: "Goods Receiving", icon: ArrowDownToLine, path: "/goods-receiving" },
-  { name: "Stock Register", icon: ClipboardList, path: "/stock-register" },
-  { name: "Stock Issuing", icon: ArrowUpFromLine, path: "/stock-issuing" },
-  {
-    name: "Reorder Management",
-    icon: AlertTriangle,
-    path: "/reorder-management",
-  },
-  { name: "Reports & Analytics", icon: FileBarChart, path: "/reports" },
+  { key: "dashboard", icon: LayoutDashboard, path: "/dashboard" },
+  { key: "itemManagement", icon: Package, path: "/items" },
+  { key: "supplierManagement", icon: Truck, path: "/suppliers" },
+  { key: "purchaseOrders", icon: ShoppingCart, path: "/purchase-orders" },
+  { key: "goodsReceiving", icon: ArrowDownToLine, path: "/goods-receiving" },
+  { key: "stockRegister", icon: ClipboardList, path: "/stock-register" },
+  { key: "stockIssuing", icon: ArrowUpFromLine, path: "/stock-issuing" },
+  { key: "reorderManagement", icon: AlertTriangle, path: "/reorder-management" },
+  { key: "reportsAnalytics", icon: FileBarChart, path: "/reports" },
 ];
 
 const warehouseNavigation = [
   {
-    name: "Warehouse Dashboard",
+    key: "warehouseDashboard",
     icon: LayoutDashboard,
     path: "/warehouse/dashboard",
   },
-  { name: "Warehouse Items", icon: Package, path: "/warehouse/items" },
-  { name: "Warehouse Suppliers", icon: Truck, path: "/warehouse/suppliers" },
+  { key: "warehouseItems", icon: Package, path: "/warehouse/items" },
+  { key: "warehouseSuppliers", icon: Truck, path: "/warehouse/suppliers" },
   {
-    name: "Stock Receiving",
+    key: "stockReceiving",
     icon: ArrowDownToLine,
     path: "/warehouse/receiving",
   },
-  { name: "Stock Issuing", icon: ArrowUpFromLine, path: "/warehouse/issuing" },
-  { name: "Warehouse Stock", icon: ClipboardList, path: "/warehouse/stock" },
-  { name: "Barcode Management", icon: Package, path: "/warehouse/barcodes" },
-  { name: "Warehouse Reports", icon: FileBarChart, path: "/warehouse/reports" },
+  {
+    key: "warehouseStockIssuing",
+    icon: ArrowUpFromLine,
+    path: "/warehouse/issuing",
+  },
+  { key: "warehouseStock", icon: ClipboardList, path: "/warehouse/stock" },
+  { key: "barcodeManagement", icon: Package, path: "/warehouse/barcodes" },
+  { key: "warehouseReports", icon: FileBarChart, path: "/warehouse/reports" },
 ];
 
 const departmentAdminNavigation = [
-  { name: "Department Requests", icon: ClipboardList, path: "/admin-requests" },
+  {
+    key: "departmentRequests",
+    icon: ClipboardList,
+    path: "/admin-requests",
+  },
 ];
 
 const departmentUserNavigation = [
-  { name: "Submit Request", icon: FilePlus, path: "/department-requests" },
-  { name: "My Requests", icon: History, path: "/my-requests" },
+  { key: "submitRequest", icon: FilePlus, path: "/department-requests" },
+  { key: "myRequests", icon: History, path: "/my-requests" },
 ];
 
 const userManagementNavigation = [
-  { name: "User Management", icon: Users, path: "/user-management" },
+  { key: "userManagement", icon: Users, path: "/user-management" },
 ];
 
 const accountNavigation = [
-  { name: "Change Password", icon: Lock, path: "/change-password" },
+  { key: "changePassword", icon: Lock, path: "/change-password" },
+];
+
+// Receipting Management navigation
+const receiptingNavigation = [
+  {
+    key: "customerManagement",
+    icon: Users,
+    path: "/customers",
+  },
+  {
+    key: "invoiceManagement",
+    icon: FilePlus,
+    path: "/invoices",
+  },
 ];
 
 export default function DashboardLayout() {
@@ -85,12 +103,12 @@ export default function DashboardLayout() {
   const { userRole } = useAuth();
   const { t } = useTranslation();
 
+  const [openSection, setOpenSection] = useState(null);
+
   const changeLanguage = (language) => {
     i18n.changeLanguage(language);
     localStorage.setItem("preferredLanguage", language);
   };
-
-  const [openSection, setOpenSection] = useState(null);
 
   const email = auth.currentUser?.email || "Shared account";
 
@@ -100,21 +118,21 @@ export default function DashboardLayout() {
 
   if (isSuperAdmin || userRole === "stationeryAdmin") {
     navigationSections.push({
-      title: "STATIONERY MANAGEMENT",
+      key: "stationeryManagement",
       items: stationeryNavigation,
     });
   }
 
   if (isSuperAdmin || userRole === "warehouseAdmin") {
     navigationSections.push({
-      title: "WAREHOUSE MANAGEMENT",
+      key: "warehouseManagement",
       items: warehouseNavigation,
     });
   }
 
   if (isSuperAdmin || userRole === "stationeryAdmin") {
     navigationSections.push({
-      title: "DEPARTMENT STATIONERY REQUESTS",
+      key: "departmentStationeryRequests",
       items: departmentAdminNavigation,
     });
   }
@@ -130,31 +148,45 @@ export default function DashboardLayout() {
     ].includes(userRole)
   ) {
     navigationSections.push({
-      title: "STATIONERY REQUESTS",
+      key: "stationeryRequests",
       items: departmentUserNavigation,
     });
   }
 
   if (isSuperAdmin) {
     navigationSections.push({
-      title: "SYSTEM ADMINISTRATION",
+      key: "systemAdministration",
       items: userManagementNavigation,
     });
   }
 
+  // appear under one Receipting Management section.
+  if (["admin", "superAdmin", "receiptingAdmin"].includes(userRole)) {
+    navigationSections.push({
+      key: "receiptingManagement",
+      items: receiptingNavigation,
+    });
+  }
+
   navigationSections.push({
-    title: "ACCOUNT",
+    key: "account",
     items: accountNavigation,
   });
 
   const allNavigationItems = navigationSections.flatMap(
-    (section) => section.items,
+    (section) => section.items
   );
 
-  const currentPage =
-    allNavigationItems.find((item) => item.path === location.pathname)?.name ||
-    "Management System";
+  // Find current page using the URL
+  const currentPage = allNavigationItems.find(
+    (item) => item.path === location.pathname
+  );
 
+  const currentPageTitle = currentPage
+    ? t(`navigation.items.${currentPage.key}`)
+    : t("app.name");
+
+  // User role title
   const portalTitle = isSuperAdmin
     ? t("navigation.roles.superAdmin")
     : userRole === "stationeryAdmin"
@@ -167,6 +199,7 @@ export default function DashboardLayout() {
             ? t("navigation.roles.receiptingAdmin")
             : t("navigation.roles.management");
 
+  // Logout
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -179,7 +212,9 @@ export default function DashboardLayout() {
 
   return (
     <div className="min-h-screen bg-slate-100 lg:flex">
+      {/* SIDEBAR */}
       <aside className="hidden w-64 shrink-0 flex-col bg-slate-900 text-white lg:flex">
+        {/* Application Logo and Name */}
         <div className="flex h-20 items-center gap-3 border-b border-slate-700 px-6">
           <div className="rounded-xl bg-blue-600 p-2">
             <Warehouse size={25} />
@@ -191,24 +226,30 @@ export default function DashboardLayout() {
           </div>
         </div>
 
+        {/* Navigation Sections */}
         <div className="flex-1 overflow-y-auto px-4 py-6">
           {navigationSections.map((section) => {
             const isActiveSection = section.items.some(
-              (item) => item.path === location.pathname,
+              (item) => item.path === location.pathname
             );
 
             const isOpen =
-              openSection === section.title ||
+              openSection === section.key ||
               (openSection === null && isActiveSection);
 
             return (
-              <div key={section.title} className="mb-4">
+              <div key={section.key} className="mb-4">
+                {/* Section Heading */}
                 <button
                   type="button"
-                  onClick={() => setOpenSection(isOpen ? null : section.title)}
+                  onClick={() =>
+                    setOpenSection(isOpen ? null : section.key)
+                  }
                   className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-xs font-bold uppercase tracking-wider text-blue-400 transition hover:bg-slate-800"
                 >
-                  <span>{t(`navigation.sections.${section.title}`)}</span>
+                  <span>
+                    {t(`navigation.sections.${section.key}`)}
+                  </span>
 
                   {isOpen ? (
                     <ChevronDown size={17} />
@@ -217,18 +258,20 @@ export default function DashboardLayout() {
                   )}
                 </button>
 
+                {/* Navigation Items */}
                 {isOpen && (
                   <nav className="mt-1 space-y-1">
                     {section.items.map((item) => {
                       const Icon = item.icon;
-                      const isActive = location.pathname === item.path;
+                      const isActive =
+                        location.pathname === item.path;
 
                       return (
                         <button
-                          key={item.name}
+                          key={item.key}
                           type="button"
                           onClick={() => navigate(item.path)}
-                          title={t(`navigation.items.${item.name}`)}
+                          title={t(`navigation.items.${item.key}`)}
                           className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 pl-5 text-left text-sm transition ${
                             isActive
                               ? "bg-blue-600 font-semibold text-white"
@@ -236,7 +279,9 @@ export default function DashboardLayout() {
                           }`}
                         >
                           <Icon size={18} />
-                          <span>{t(`navigation.items.${item.name}`)}</span>
+                          <span>
+                            {t(`navigation.items.${item.key}`)}
+                          </span>
                         </button>
                       );
                     })}
@@ -247,6 +292,7 @@ export default function DashboardLayout() {
           })}
         </div>
 
+        {/* Sidebar Footer */}
         <div className="border-t border-slate-700 p-5">
           <p className="text-xs text-slate-400">{t("app.name")}</p>
           <p className="mt-1 text-xs text-slate-500">
@@ -255,11 +301,24 @@ export default function DashboardLayout() {
         </div>
       </aside>
 
+      {/* MAIN CONTENT */}
       <main className="min-w-0 flex-1">
-        <header className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-5 md:px-8">
-          {/* LANGUAGE SELECTOR, USER INFORMATION AND LOGOUT */}
+        {/* TOP APPLICATION HEADER */}
+        <header className="flex min-h-20 flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-3 md:px-8">
+          {/* Current Page Topic */}
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold text-slate-800">
+              {currentPageTitle}
+            </h1>
 
+            <p className="mt-1 text-xs text-slate-500">
+              {t("navigation.currentPage")}
+            </p>
+          </div>
+
+          {/* Right Side: Language, User and Logout */}
           <div className="flex items-center gap-3">
+            {/* Language Selector */}
             <select
               value={i18n.language.startsWith("zh") ? "zh" : "en"}
               onChange={(e) => changeLanguage(e.target.value)}
@@ -269,23 +328,26 @@ export default function DashboardLayout() {
               <option value="en">English</option>
               <option value="zh">简体中文</option>
             </select>
-          </div>
 
-          <div className="flex items-center gap-3">
+            {/* User Avatar */}
             <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700 sm:flex">
               {email.charAt(0).toUpperCase()}
             </div>
 
+            {/* Logout Button */}
             <button
               onClick={handleLogout}
               className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-600"
             >
               <LogOut size={17} />
-              <span className="hidden sm:inline">{t("navigation.logout")}</span>
+              <span className="hidden sm:inline">
+                {t("navigation.logout")}
+              </span>
             </button>
           </div>
         </header>
 
+        {/* PAGE CONTENT */}
         <Outlet />
       </main>
     </div>

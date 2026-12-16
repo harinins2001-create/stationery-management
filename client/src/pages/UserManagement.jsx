@@ -1,21 +1,17 @@
+
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Plus,
   Search,
   RefreshCw,
   Pencil,
   Users,
+  Power,
   X,
+  Trash2,
 } from "lucide-react";
 import api from "../services/api";
-
-const roles = [
-  { value: "superAdmin", label: "Super Admin" },
-  { value: "stationeryAdmin", label: "Stationery Admin" },
-  { value: "warehouseAdmin", label: "Warehouse Admin" },
-  { value: "receiptingAdmin", label: "Receipting Admin" },
-  { value: "department", label: "Department User" },
-];
 
 const emptyForm = {
   name: "",
@@ -26,33 +22,55 @@ const emptyForm = {
 };
 
 export default function UserManagement() {
+  const { t } = useTranslation();
+
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
 
+  const roles = [
+    { value: "superAdmin", label: t("userManagement.roles.superAdmin") },
+    {
+      value: "stationeryAdmin",
+      label: t("userManagement.roles.stationeryAdmin"),
+    },
+    {
+      value: "warehouseAdmin",
+      label: t("userManagement.roles.warehouseAdmin"),
+    },
+    {
+      value: "receiptingAdmin",
+      label: t("userManagement.roles.receiptingAdmin"),
+    },
+    { value: "department", label: t("userManagement.roles.department") },
+  ];
+
+  // GET: Load users from Firestore through the backend.
   const fetchData = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const userResponse = await api.get("/api/users");
-      const userData = userResponse.data;
+      const response = await api.get("/api/users");
+      const userData = response.data?.users || [];
 
       setUsers(
         Array.isArray(userData)
-          ? userData
-          : userData.users || []
+          ? userData.filter((user) => user.isDeleted !== true)
+          : []
       );
     } catch (err) {
       console.error("User management loading error:", err);
+
       setError(
         err.response?.data?.message ||
-          "Unable to load user information."
+          t("userManagement.errors.loadFailed")
       );
     } finally {
       setLoading(false);
@@ -62,6 +80,8 @@ export default function UserManagement() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const getUserId = (user) => user.id || user.uid;
 
   const openCreateForm = () => {
     setEditingUser(null);
@@ -94,24 +114,23 @@ export default function UserManagement() {
     }));
   };
 
+  // POST: Create user / PUT: Update user.
   const handleSave = async (e) => {
     e.preventDefault();
     setError("");
 
     if (!form.name.trim() || !form.email.trim()) {
-      setError("Please enter the user's name and email.");
+      setError(t("userManagement.errors.requiredFields"));
       return;
     }
 
     if (!editingUser && !form.password.trim()) {
-      setError("Please enter a temporary password.");
+      setError(t("userManagement.errors.passwordRequired"));
       return;
     }
 
     if (!editingUser && form.password.length < 6) {
-      setError(
-        "The temporary password must contain at least 6 characters."
-      );
+      setError(t("userManagement.errors.passwordLength"));
       return;
     }
 
@@ -127,12 +146,16 @@ export default function UserManagement() {
 
       if (!editingUser) {
         payload.password = form.password;
+
         await api.post("/api/users", payload);
       } else {
-        await api.put(
-          `/api/users/${editingUser.id || editingUser.uid}`,
-          payload
-        );
+        const userId = getUserId(editingUser);
+
+        if (!userId) {
+          throw new Error("User ID is missing.");
+        }
+
+        await api.put(`/api/users/${userId}`, payload);
       }
 
       setShowForm(false);
@@ -140,28 +163,39 @@ export default function UserManagement() {
       setEditingUser(null);
 
       await fetchData();
-    } catch (err) {
-      console.error("User save error:", err);
-      setError(
-        err.response?.data?.message ||
-          "Unable to save the user."
-      );
-    } finally {
-      setSaving(false);
-    }
+    }  catch (err) {
+  console.error("User save error:", err);
+  console.error("Backend response:", err.response?.data);
+  console.error("HTTP status:", err.response?.status);
+
+  setError(
+    err.response?.data?.message ||
+      err.message ||
+      t("userManagement.errors.saveFailed")
+  );
+} finally {
+  setSaving(false);
+}
   };
 
+  // PATCH: Activate or deactivate user.
   const handleStatusChange = async (user) => {
-    const userId = user.id || user.uid;
-    const nextStatus = user.isActive === false;
+    const userId = getUserId(user);
 
-    if (
-      !window.confirm(
-        `${nextStatus ? "Activate" : "Deactivate"} this user account?`
-      )
-    ) {
+    if (!userId) {
+      alert("Unable to update status: User ID is missing.");
       return;
     }
+
+    const nextStatus = user.isActive === false;
+
+    const confirmed = window.confirm(
+      nextStatus
+        ? t("userManagement.confirm.activate")
+        : t("userManagement.confirm.deactivate")
+    );
+
+    if (!confirmed) return;
 
     try {
       await api.patch(`/api/users/${userId}/status`, {
@@ -170,10 +204,57 @@ export default function UserManagement() {
 
       await fetchData();
     } catch (err) {
+      console.error("User status update error:", err);
+
       alert(
         err.response?.data?.message ||
-          "Unable to update user status."
+          t("userManagement.errors.statusUpdateFailed")
       );
+    }
+  };
+
+  // DELETE: Soft-delete user in Firestore.
+  const deleteUser = async (user) => {
+    const userId = getUserId(user);
+
+    if (!userId) {
+      alert("Unable to delete user: User ID is missing.");
+      console.error("User record has no ID:", user);
+      return;
+    }
+
+    const confirmed = window.confirm(
+      t("userManagement.confirm.delete", {
+        name: user.name || user.email || "this user",
+      })
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(userId);
+      setError("");
+
+      const response = await api.delete(`/api/users/${userId}`);
+
+      if (response.data?.success) {
+        alert(t("userManagement.messages.deleted"));
+        await fetchData();
+      } else {
+        alert(
+          response.data?.message ||
+            t("userManagement.errors.delete")
+        );
+      }
+    } catch (err) {
+      console.error("Error deleting user:", err);
+
+      alert(
+        err.response?.data?.message ||
+          t("userManagement.errors.delete")
+      );
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -189,9 +270,7 @@ export default function UserManagement() {
   });
 
   const getRoleName = (role) =>
-    roles.find((item) => item.value === role)?.label ||
-    role ||
-    "—";
+    roles.find((item) => item.value === role)?.label || role || "—";
 
   return (
     <div className="p-6">
@@ -201,10 +280,11 @@ export default function UserManagement() {
         <div className="flex gap-2">
           <button
             onClick={fetchData}
-            className="inline-flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50"
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-4 py-2 border rounded-lg hover:bg-gray-50 disabled:opacity-50"
           >
             <RefreshCw size={17} />
-            Refresh
+            {t("userManagement.refresh")}
           </button>
 
           <button
@@ -212,28 +292,32 @@ export default function UserManagement() {
             className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
             <Plus size={18} />
-            Add User
+            {t("userManagement.addUser")}
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <div className="bg-white border rounded-xl p-5">
-          <p className="text-sm text-gray-500">Total Users</p>
-          <p className="text-2xl font-bold mt-2">
-            {users.length}
+          <p className="text-sm text-gray-500">
+            {t("userManagement.statistics.totalUsers")}
           </p>
+          <p className="text-2xl font-bold mt-2">{users.length}</p>
         </div>
 
         <div className="bg-white border rounded-xl p-5">
-          <p className="text-sm text-gray-500">Active Users</p>
+          <p className="text-sm text-gray-500">
+            {t("userManagement.statistics.activeUsers")}
+          </p>
           <p className="text-2xl font-bold text-green-600 mt-2">
             {users.filter((user) => user.isActive !== false).length}
           </p>
         </div>
 
         <div className="bg-white border rounded-xl p-5">
-          <p className="text-sm text-gray-500">Inactive Users</p>
+          <p className="text-sm text-gray-500">
+            {t("userManagement.statistics.inactiveUsers")}
+          </p>
           <p className="text-2xl font-bold text-red-600 mt-2">
             {users.filter((user) => user.isActive === false).length}
           </p>
@@ -252,110 +336,126 @@ export default function UserManagement() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search users..."
+              placeholder={t("userManagement.searchPlaceholder")}
               className="w-full border rounded-lg pl-10 pr-4 py-2 outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
         </div>
 
         {error && !showForm && (
-          <p className="p-4 text-sm text-red-600">
-            {error}
-          </p>
+          <p className="p-4 text-sm text-red-600">{error}</p>
         )}
 
         {loading ? (
           <div className="p-10 text-center text-gray-500">
-            Loading users...
+            {t("userManagement.loading")}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
-                  <th className="text-left p-4">User</th>
-                  <th className="text-left p-4">Role</th>
-                  <th className="text-left p-4">Department</th>
-                  <th className="text-left p-4">Status</th>
-                  <th className="text-right p-4">Actions</th>
+                  <th className="text-left p-4">
+                    {t("userManagement.table.user")}
+                  </th>
+                  <th className="text-left p-4">
+                    {t("userManagement.table.role")}
+                  </th>
+                  <th className="text-left p-4">
+                    {t("userManagement.table.department")}
+                  </th>
+                  <th className="text-left p-4">
+                    {t("userManagement.table.status")}
+                  </th>
+                  <th className="text-right p-4">
+                    {t("userManagement.table.actions")}
+                  </th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredUsers.map((user) => (
-                  <tr
-                    key={user.id || user.uid}
-                    className="border-t hover:bg-gray-50"
-                  >
-                    <td className="p-4">
-                      <p className="font-medium text-gray-800">
-                        {user.name || "—"}
-                      </p>
-                      <p className="text-gray-500">
-                        {user.email}
-                      </p>
-                    </td>
+                {filteredUsers.map((user) => {
+                  const userId = getUserId(user);
 
-                    <td className="p-4">
-                      {getRoleName(user.role)}
-                    </td>
+                  return (
+                    <tr
+                      key={userId}
+                      className="border-t hover:bg-gray-50"
+                    >
+                      <td className="p-4">
+                        <p className="font-medium text-gray-800">
+                          {user.name || "—"}
+                        </p>
+                        <p className="text-gray-500">{user.email}</p>
+                      </td>
 
-                    <td className="p-4">
-                      {user.departname || "—"}
-                    </td>
+                      <td className="p-4">{getRoleName(user.role)}</td>
 
-                    <td className="p-4">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          user.isActive === false
-                            ? "bg-red-100 text-red-700"
-                            : "bg-green-100 text-green-700"
-                        }`}
-                      >
-                        {user.isActive === false
-                          ? "Inactive"
-                          : "Active"}
-                      </span>
-                    </td>
+                      <td className="p-4">{user.departname || "—"}</td>
 
-                    <td className="p-4">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => openEditForm(user)}
-                          title="Edit user"
-                          className="p-2 rounded-lg border hover:bg-gray-100"
-                        >
-                          <Pencil size={16} />
-                        </button>
-
-                        <button
-                          onClick={() => handleStatusChange(user)}
-                          className={`px-3 py-1 rounded-lg border ${
+                      <td className="p-4">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-medium ${
                             user.isActive === false
-                              ? "text-green-700 hover:bg-green-50"
-                              : "text-red-700 hover:bg-red-50"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-green-100 text-green-700"
                           }`}
                         >
                           {user.isActive === false
-                            ? "Activate"
-                            : "Deactivate"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                            ? t("userManagement.status.inactive")
+                            : t("userManagement.status.active")}
+                        </span>
+                      </td>
+
+                      <td className="p-4">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => openEditForm(user)}
+                            title={t("userManagement.actions.editUser")}
+                            className="p-2 rounded-lg border hover:bg-gray-100"
+                          >
+                            <Pencil size={16} />
+                          </button>
+
+                          <button
+                            onClick={() => handleStatusChange(user)}
+                            title={
+                              user.isActive === false
+                                ? t("userManagement.confirm.activate")
+                                : t("userManagement.confirm.deactivate")
+                            }
+                            className={`px-3 py-1 rounded-lg border ${
+                              user.isActive === false
+                                ? "text-green-700 hover:bg-green-50"
+                                : "text-red-700 hover:bg-red-50"
+                            }`}
+                          >
+                            <Power size={17} />
+                          </button>
+
+                          <button
+                            onClick={() => deleteUser(user)}
+                            disabled={deletingId === userId}
+                            title={t("userManagement.actions.delete")}
+                            className="rounded-lg p-2 text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-lg border"
+                          >
+                            {deletingId === userId ? (
+                              <RefreshCw size={17} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={17} />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
 
                 {filteredUsers.length === 0 && (
                   <tr>
-                    <td
-                      colSpan="5"
-                      className="p-10 text-center text-gray-500"
-                    >
-                      <Users
-                        size={28}
-                        className="mx-auto mb-2 text-gray-400"
-                      />
-                      No users found.
+                    <td colSpan="5" className="p-10 text-center text-gray-500">
+                      <Users size={28} className="mx-auto mb-2 text-gray-400" />
+                      {t("userManagement.empty")}
                     </td>
                   </tr>
                 )}
@@ -370,21 +470,21 @@ export default function UserManagement() {
           <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-5 border-b">
               <h2 className="text-lg font-semibold">
-                {editingUser ? "Edit User" : "Create New User"}
+                {editingUser
+                  ? t("userManagement.form.editTitle")
+                  : t("userManagement.form.createTitle")}
               </h2>
 
               <button
                 onClick={() => setShowForm(false)}
                 className="p-2 hover:bg-gray-100 rounded-lg"
+                aria-label={t("userManagement.form.close")}
               >
                 <X size={20} />
               </button>
             </div>
 
-            <form
-              onSubmit={handleSave}
-              className="p-5 space-y-4"
-            >
+            <form onSubmit={handleSave} className="p-5 space-y-4">
               {error && (
                 <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
                   {error}
@@ -393,9 +493,8 @@ export default function UserManagement() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  Full Name
+                  {t("userManagement.form.fullName")}
                 </label>
-
                 <input
                   name="name"
                   value={form.name}
@@ -407,9 +506,8 @@ export default function UserManagement() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  Email Address
+                  {t("userManagement.form.email")}
                 </label>
-
                 <input
                   type="email"
                   name="email"
@@ -424,9 +522,8 @@ export default function UserManagement() {
               {!editingUser && (
                 <div>
                   <label className="block text-sm font-medium mb-1">
-                    Temporary Password
+                    {t("userManagement.form.temporaryPassword")}
                   </label>
-
                   <input
                     type="password"
                     name="password"
@@ -441,9 +538,8 @@ export default function UserManagement() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  User Role
+                  {t("userManagement.form.userRole")}
                 </label>
-
                 <select
                   name="role"
                   value={form.role}
@@ -451,10 +547,7 @@ export default function UserManagement() {
                   className="w-full border rounded-lg px-3 py-2"
                 >
                   {roles.map((role) => (
-                    <option
-                      key={role.value}
-                      value={role.value}
-                    >
+                    <option key={role.value} value={role.value}>
                       {role.label}
                     </option>
                   ))}
@@ -463,15 +556,14 @@ export default function UserManagement() {
 
               <div>
                 <label className="block text-sm font-medium mb-1">
-                  Department Name
+                  {t("userManagement.form.departmentName")}
                 </label>
-
                 <input
                   type="text"
                   name="departname"
                   value={form.departname}
                   onChange={handleChange}
-                  placeholder="Enter department name"
+                  placeholder={t("userManagement.form.departmentPlaceholder")}
                   className="w-full border rounded-lg px-3 py-2"
                 />
               </div>
@@ -485,7 +577,7 @@ export default function UserManagement() {
                   }}
                   className="px-4 py-2 border rounded-lg hover:bg-gray-50"
                 >
-                  Cancel
+                  {t("userManagement.form.cancel")}
                 </button>
 
                 <button
@@ -494,10 +586,10 @@ export default function UserManagement() {
                   className="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-60"
                 >
                   {saving
-                    ? "Saving..."
+                    ? t("userManagement.form.saving")
                     : editingUser
-                    ? "Update User"
-                    : "Create User"}
+                      ? t("userManagement.form.updateUser")
+                      : t("userManagement.form.createUser")}
                 </button>
               </div>
             </form>

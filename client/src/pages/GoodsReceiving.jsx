@@ -381,13 +381,7 @@ function GoodsReceiving() {
     <div className="space-y-6 p-6">
       {/* PAGE HEADER */}
       <div>
-        <h2 className="text-2xl font-bold text-gray-800">
-          {t("goodsReceiving.title")}
-        </h2>
-
-        <p className="mt-1 text-sm text-gray-500">
-          {t("goodsReceiving.subtitle")}
-        </p>
+        
       </div>
 
       {/* ERROR MESSAGE */}

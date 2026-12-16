@@ -33,6 +33,10 @@ import WarehouseDashboard from "./pages/WarehouseDashboard";
 import UserManagement from "./pages/UserManagement";
 import ChangePassword from "./pages/ChangePassword";
 
+import Customers from "./pages/Customers";
+import InvoiceManagement from "./pages/InvoiceManagement";
+import InvoiceHistory from "./pages/InvoiceHistory";
+
 // Temporary warehouse page
 function WarehouseComingSoon() {
   return (
@@ -210,6 +214,21 @@ function App() {
             }
           >
             <Route path="/change-password" element={<ChangePassword />} />
+          </Route>
+
+          {/* BRANCH MANAGEMENT - RECEIPTING ADMINS */}
+          <Route
+            element={
+              <ProtectedRoute
+                allowedRoles={["admin", "superAdmin", "receiptingAdmin"]}
+              >
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/customers" element={<Customers />} />
+            <Route path="/invoices" element={<InvoiceManagement />} />
+            <Route path="/invoice-history" element={<InvoiceHistory />} />
           </Route>
 
           {/* DEFAULT REDIRECT */}

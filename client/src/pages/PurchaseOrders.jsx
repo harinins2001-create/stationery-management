@@ -472,13 +472,7 @@ export default function PurchaseOrders() {
       {/* PAGE HEADER */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">
-            {t("purchaseOrders.title")}
-          </h2>
-
-          <p className="mt-1 text-sm text-gray-500">
-            {t("purchaseOrders.subtitle")}
-          </p>
+          
         </div>
 
         <button

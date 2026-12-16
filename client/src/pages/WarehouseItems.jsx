@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Plus,
   Search,
@@ -24,27 +25,15 @@ const emptyForm = {
 };
 
 const unitOptions = [
-  "Nos",
-  "mg",
-  "g",
-  "kg",
-  "ml",
-  "L",
-  "cm",
-  "m",
-  "Box",
-  "Pack",
-  "Roll",
-  "Set",
-  "Pair",
+  "Nos", "mg", "g", "kg", "ml", "L", "cm", "m",
+  "Box", "Pack", "Roll", "Set", "Pair",
 ];
 
-const categoryOptions = [
-  "Raw Materials",
-  "Equipments",
-];
+const categoryOptions = ["Raw Materials", "Equipments"];
 
 function WarehouseItems() {
+  const { t } = useTranslation();
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,7 +48,6 @@ function WarehouseItems() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
-  // Fetch warehouse items
   const fetchItems = async () => {
     try {
       setLoading(true);
@@ -70,7 +58,7 @@ function WarehouseItems() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to load warehouse items."
+          t("warehouseItems.loadError")
       );
     } finally {
       setLoading(false);
@@ -81,12 +69,10 @@ function WarehouseItems() {
     fetchItems();
   }, []);
 
-  // Reset pagination when searching
   useEffect(() => {
     setCurrentPage(1);
   }, [search]);
 
-  // Search filtering
   const filteredItems = items.filter((item) => {
     const searchText = search.toLowerCase();
 
@@ -98,7 +84,6 @@ function WarehouseItems() {
     );
   });
 
-  // Pagination
   const totalPages = Math.ceil(filteredItems.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
 
@@ -107,7 +92,6 @@ function WarehouseItems() {
     startIndex + itemsPerPage
   );
 
-  // Open Add Item form
   const openAddForm = () => {
     setEditingItem(null);
     setForm({ ...emptyForm });
@@ -115,7 +99,6 @@ function WarehouseItems() {
     setShowForm(true);
   };
 
-  // Open Edit Item form
   const openEditForm = (item) => {
     setEditingItem(item);
 
@@ -134,7 +117,6 @@ function WarehouseItems() {
     setShowForm(true);
   };
 
-  // Close form
   const closeForm = () => {
     setShowForm(false);
     setEditingItem(null);
@@ -142,7 +124,6 @@ function WarehouseItems() {
     setFormError("");
   };
 
-  // Add or update warehouse item
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -153,22 +134,15 @@ function WarehouseItems() {
       !form.unit.trim() ||
       !form.category.trim()
     ) {
-      setFormError(
-        "Please enter item code, item name, category and unit."
-      );
+      setFormError(t("warehouseItems.requiredFields"));
       return;
     }
 
     const reorderLevel = Number(form.reorderLevel);
     const openingStock = Number(form.openingStock);
 
-    if (
-      !Number.isFinite(reorderLevel) ||
-      reorderLevel < 0
-    ) {
-      setFormError(
-        "Enter a valid non-negative reorder level."
-      );
+    if (!Number.isFinite(reorderLevel) || reorderLevel < 0) {
+      setFormError(t("warehouseItems.invalidReorderLevel"));
       return;
     }
 
@@ -176,9 +150,7 @@ function WarehouseItems() {
       !editingItem &&
       (!Number.isFinite(openingStock) || openingStock < 0)
     ) {
-      setFormError(
-        "Enter a valid non-negative opening stock."
-      );
+      setFormError(t("warehouseItems.invalidOpeningStock"));
       return;
     }
 
@@ -191,14 +163,9 @@ function WarehouseItems() {
       category: form.category.trim(),
       location: form.location.trim(),
       reorderLevel,
-
-      // Keep existing barcode when editing.
-      // New items use their item code as the barcode value.
       barcode: editingItem
         ? form.barcode || itemCode
         : itemCode,
-
-      // Opening stock is submitted only when creating an item.
       ...(!editingItem && { openingStock }),
     };
 
@@ -211,10 +178,7 @@ function WarehouseItems() {
           payload
         );
       } else {
-        await api.post(
-          "/api/warehouse/items",
-          payload
-        );
+        await api.post("/api/warehouse/items", payload);
       }
 
       closeForm();
@@ -222,43 +186,39 @@ function WarehouseItems() {
     } catch (err) {
       setFormError(
         err.response?.data?.message ||
-          "Unable to save warehouse item."
+          t("warehouseItems.saveError")
       );
     } finally {
       setSaving(false);
     }
   };
 
-  // Delete warehouse item
   const handleDelete = async (item) => {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${item.name}"?`
+      t("warehouseItems.deleteConfirm", { name: item.name })
     );
 
     if (!confirmed) return;
 
     try {
-      await api.delete(
-        `/api/warehouse/items/${item.id}`
-      );
+      await api.delete(`/api/warehouse/items/${item.id}`);
 
       await fetchItems();
-      alert("Warehouse item deleted successfully.");
+      window.alert(t("warehouseItems.deleteSuccess"));
     } catch (err) {
-      alert(
+      window.alert(
         err.response?.data?.message ||
-          "Unable to delete this warehouse item."
+          t("warehouseItems.deleteError")
       );
     }
   };
 
-  // Activate or deactivate item
   const handleStatusChange = async (item) => {
     const isActive = item.isActive === false;
 
     const message = isActive
-      ? `Reactivate ${item.name}?`
-      : `Deactivate ${item.name}?`;
+      ? t("warehouseItems.reactivateConfirm", { name: item.name })
+      : t("warehouseItems.deactivateConfirm", { name: item.name });
 
     if (!window.confirm(message)) return;
 
@@ -272,9 +232,42 @@ function WarehouseItems() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to change item status."
+          t("warehouseItems.statusError")
       );
     }
+  };
+
+  const getCategoryLabel = (category) => {
+    const key = {
+      "Raw Materials": "rawMaterials",
+      Equipments: "equipments",
+    }[category];
+
+    return key
+      ? t(`warehouseItems.categories.${key}`)
+      : category || "-";
+  };
+
+  const getUnitLabel = (unit) => {
+    const key = {
+      Nos: "nos",
+      mg: "mg",
+      g: "g",
+      kg: "kg",
+      ml: "ml",
+      L: "litre",
+      cm: "cm",
+      m: "metre",
+      Box: "box",
+      Pack: "pack",
+      Roll: "roll",
+      Set: "set",
+      Pair: "pair",
+    }[unit];
+
+    return key
+      ? t(`warehouseItems.units.${key}`)
+      : unit;
   };
 
   return (
@@ -283,16 +276,14 @@ function WarehouseItems() {
 
         {/* Page Header */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            
-          </div>
+          <div></div>
 
           <button
             onClick={openAddForm}
             className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700"
           >
             <Plus size={18} />
-            Add New Item
+            {t("warehouseItems.addNewItem")}
           </button>
         </div>
 
@@ -307,7 +298,7 @@ function WarehouseItems() {
 
               <div>
                 <p className="text-sm text-slate-500">
-                  Total Items
+                  {t("warehouseItems.totalItems")}
                 </p>
 
                 <h2 className="text-2xl font-bold text-slate-800">
@@ -319,25 +310,21 @@ function WarehouseItems() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <p className="text-sm text-slate-500">
-              Active Items
+              {t("warehouseItems.activeItems")}
             </p>
 
             <h2 className="mt-2 text-2xl font-bold text-green-600">
-              {items.filter(
-                (item) => item.isActive !== false
-              ).length}
+              {items.filter((item) => item.isActive !== false).length}
             </h2>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <p className="text-sm text-slate-500">
-              Inactive Items
+              {t("warehouseItems.inactiveItems")}
             </p>
 
             <h2 className="mt-2 text-2xl font-bold text-slate-500">
-              {items.filter(
-                (item) => item.isActive === false
-              ).length}
+              {items.filter((item) => item.isActive === false).length}
             </h2>
           </div>
 
@@ -353,7 +340,7 @@ function WarehouseItems() {
 
             <input
               type="text"
-              placeholder="Search warehouse items..."
+              placeholder={t("warehouseItems.searchPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-4 outline-none focus:border-blue-500"
@@ -365,7 +352,7 @@ function WarehouseItems() {
             className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-slate-600 hover:bg-slate-100"
           >
             <RefreshCw size={17} />
-            Refresh
+            {t("warehouseItems.refresh")}
           </button>
         </div>
 
@@ -382,45 +369,36 @@ function WarehouseItems() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-100 text-slate-600">
                 <tr>
-                  <th className="px-5 py-4">No.</th>
-                  <th className="px-5 py-4">Item Code</th>
-                  <th className="px-5 py-4">Item Name</th>
-                  <th className="px-5 py-4">Category</th>
-                  <th className="px-5 py-4">Unit</th>
-                  <th className="px-5 py-4">Location</th>
-                  <th className="px-5 py-4">Opening Stock</th>
-                  <th className="px-5 py-4">Current Stock</th>
-                  <th className="px-5 py-4">Reorder Level</th>
-                  <th className="px-5 py-4">Status</th>
-                  <th className="px-5 py-4">Actions</th>
+                  <th className="px-5 py-4">{t("warehouseItems.number")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.itemCode")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.itemName")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.category")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.unit")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.location")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.openingStock")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.currentStock")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.reorderLevel")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.status")}</th>
+                  <th className="px-5 py-4">{t("warehouseItems.actions")}</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan="11"
-                      className="px-5 py-12 text-center text-slate-500"
-                    >
-                      Loading warehouse items...
+                    <td colSpan="11" className="px-5 py-12 text-center text-slate-500">
+                      {t("warehouseItems.loading")}
                     </td>
                   </tr>
                 ) : filteredItems.length === 0 ? (
                   <tr>
-                    <td
-                      colSpan="11"
-                      className="px-5 py-12 text-center text-slate-500"
-                    >
-                      No warehouse items found.
+                    <td colSpan="11" className="px-5 py-12 text-center text-slate-500">
+                      {t("warehouseItems.noItems")}
                     </td>
                   </tr>
                 ) : (
                   currentItems.map((item, index) => (
-                    <tr
-                      key={item.id}
-                      className="hover:bg-slate-50"
-                    >
+                    <tr key={item.id} className="hover:bg-slate-50">
                       <td className="px-5 py-4 text-slate-500">
                         {startIndex + index + 1}
                       </td>
@@ -434,11 +412,11 @@ function WarehouseItems() {
                       </td>
 
                       <td className="px-5 py-4 text-slate-600">
-                        {item.category || "-"}
+                        {getCategoryLabel(item.category)}
                       </td>
 
                       <td className="px-5 py-4 text-slate-600">
-                        {item.unit}
+                        {getUnitLabel(item.unit)}
                       </td>
 
                       <td className="px-5 py-4 text-slate-600">
@@ -466,25 +444,27 @@ function WarehouseItems() {
                           }`}
                         >
                           {item.isActive === false
-                            ? "Inactive"
-                            : "Active"}
+                            ? t("warehouseItems.inactive")
+                            : t("warehouseItems.active")}
                         </span>
                       </td>
 
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
-
                           <button
                             onClick={() => openEditForm(item)}
-                            title="Edit item"
+                            title={t("warehouseItems.editItem")}
                             className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
                           >
                             <Pencil size={17} />
                           </button>
 
                           <button
-                            onClick={() =>
-                              handleStatusChange(item)
+                            onClick={() => handleStatusChange(item)}
+                            title={
+                              item.isActive === false
+                                ? t("warehouseItems.reactivate")
+                                : t("warehouseItems.deactivate")
                             }
                             className="rounded-lg p-2 text-orange-600 hover:bg-orange-50"
                           >
@@ -493,12 +473,11 @@ function WarehouseItems() {
 
                           <button
                             onClick={() => handleDelete(item)}
-                            title="Delete item"
+                            title={t("warehouseItems.deleteItem")}
                             className="rounded-lg p-2 text-red-600 hover:bg-red-50"
                           >
                             <Trash2 size={17} />
                           </button>
-
                         </div>
                       </td>
                     </tr>
@@ -511,59 +490,43 @@ function WarehouseItems() {
           {/* Pagination */}
           <div className="flex flex-col gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500">
-              Showing{" "}
-              {filteredItems.length === 0
-                ? 0
-                : startIndex + 1}{" "}
-              to{" "}
-              {Math.min(
-                startIndex + itemsPerPage,
-                filteredItems.length
-              )}{" "}
-              of {filteredItems.length} items
+              {t("warehouseItems.showing")}{" "}
+              {filteredItems.length === 0 ? 0 : startIndex + 1}{" "}
+              {t("warehouseItems.to")}{" "}
+              {Math.min(startIndex + itemsPerPage, filteredItems.length)}{" "}
+              {t("warehouseItems.of")} {filteredItems.length}{" "}
+              {t("warehouseItems.items")}
             </p>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() =>
-                  setCurrentPage((page) => page - 1)
-                }
+                onClick={() => setCurrentPage((page) => page - 1)}
                 disabled={currentPage === 1}
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
               >
-                Previous
+                {t("warehouseItems.previous")}
               </button>
 
-              {Array.from(
-                { length: totalPages },
-                (_, index) => (
-                  <button
-                    key={index + 1}
-                    onClick={() =>
-                      setCurrentPage(index + 1)
-                    }
-                    className={`rounded-lg px-3 py-2 text-sm font-medium ${
-                      currentPage === index + 1
-                        ? "bg-blue-600 text-white"
-                        : "border border-slate-200 text-slate-600"
-                    }`}
-                  >
-                    {index + 1}
-                  </button>
-                )
-              )}
+              {Array.from({ length: totalPages }, (_, index) => (
+                <button
+                  key={index + 1}
+                  onClick={() => setCurrentPage(index + 1)}
+                  className={`rounded-lg px-3 py-2 text-sm font-medium ${
+                    currentPage === index + 1
+                      ? "bg-blue-600 text-white"
+                      : "border border-slate-200 text-slate-600"
+                  }`}
+                >
+                  {index + 1}
+                </button>
+              ))}
 
               <button
-                onClick={() =>
-                  setCurrentPage((page) => page + 1)
-                }
-                disabled={
-                  currentPage === totalPages ||
-                  totalPages === 0
-                }
+                onClick={() => setCurrentPage((page) => page + 1)}
+                disabled={currentPage === totalPages || totalPages === 0}
                 className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
               >
-                Next
+                {t("warehouseItems.next")}
               </button>
             </div>
           </div>
@@ -577,8 +540,8 @@ function WarehouseItems() {
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="text-xl font-bold text-slate-800">
                   {editingItem
-                    ? "Edit Warehouse Item"
-                    : "Add Warehouse Item"}
+                    ? t("warehouseItems.editWarehouseItem")
+                    : t("warehouseItems.addWarehouseItem")}
                 </h2>
 
                 <button
@@ -590,23 +553,19 @@ function WarehouseItems() {
               </div>
 
               <form onSubmit={handleSubmit}>
-
                 {/* Item Code */}
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Item Code
+                    {t("warehouseItems.itemCode")}
                   </label>
 
                   <input
                     type="text"
                     value={form.itemCode}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        itemCode: e.target.value,
-                      })
+                      setForm({ ...form, itemCode: e.target.value })
                     }
-                    placeholder="Enter unique item code"
+                    placeholder={t("warehouseItems.itemCodePlaceholder")}
                     required
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                   />
@@ -615,80 +574,68 @@ function WarehouseItems() {
                 {/* Item Name */}
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Item Name
+                    {t("warehouseItems.itemName")}
                   </label>
 
                   <input
                     type="text"
                     value={form.name}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        name: e.target.value,
-                      })
+                      setForm({ ...form, name: e.target.value })
                     }
-                    placeholder="Enter item name"
+                    placeholder={t("warehouseItems.itemNamePlaceholder")}
                     required
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                   />
                 </div>
 
-                {/* Category Dropdown */}
+                {/* Category */}
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Category
+                    {t("warehouseItems.category")}
                   </label>
 
                   <select
                     value={form.category}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        category: e.target.value,
-                      })
+                      setForm({ ...form, category: e.target.value })
                     }
                     required
                     className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
                   >
                     <option value="">
-                      Select Category
+                      {t("warehouseItems.selectCategory")}
                     </option>
 
                     {categoryOptions.map((category) => (
-                      <option
-                        key={category}
-                        value={category}
-                      >
-                        {category}
+                      <option key={category} value={category}>
+                        {getCategoryLabel(category)}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                {/* Unit Dropdown */}
+                {/* Unit */}
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Unit of Measurement
+                    {t("warehouseItems.unitOfMeasurement")}
                   </label>
 
                   <select
                     value={form.unit}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        unit: e.target.value,
-                      })
+                      setForm({ ...form, unit: e.target.value })
                     }
                     required
                     className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none focus:border-blue-500"
                   >
                     <option value="">
-                      Select Unit
+                      {t("warehouseItems.selectUnit")}
                     </option>
 
                     {unitOptions.map((unit) => (
                       <option key={unit} value={unit}>
-                        {unit}
+                        {getUnitLabel(unit)}
                       </option>
                     ))}
                   </select>
@@ -697,28 +644,25 @@ function WarehouseItems() {
                 {/* Storage Location */}
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Storage Location
+                    {t("warehouseItems.storageLocation")}
                   </label>
 
                   <input
                     type="text"
                     value={form.location}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        location: e.target.value,
-                      })
+                      setForm({ ...form, location: e.target.value })
                     }
-                    placeholder="e.g. Rack A1"
+                    placeholder={t("warehouseItems.locationPlaceholder")}
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                   />
                 </div>
 
-                {/* Opening Stock - Only for New Items */}
+                {/* Opening Stock */}
                 {!editingItem && (
                   <div className="mb-4">
                     <label className="mb-2 block text-sm font-medium text-slate-700">
-                      Opening Stock
+                      {t("warehouseItems.openingStock")}
                     </label>
 
                     <input
@@ -727,12 +671,9 @@ function WarehouseItems() {
                       step="any"
                       value={form.openingStock}
                       onChange={(e) =>
-                        setForm({
-                          ...form,
-                          openingStock: e.target.value,
-                        })
+                        setForm({ ...form, openingStock: e.target.value })
                       }
-                      placeholder="Enter opening stock quantity"
+                      placeholder={t("warehouseItems.openingStockPlaceholder")}
                       required
                       className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                     />
@@ -742,7 +683,7 @@ function WarehouseItems() {
                 {/* Reorder Level */}
                 <div className="mb-4">
                   <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Reorder Level
+                    {t("warehouseItems.reorderLevel")}
                   </label>
 
                   <input
@@ -751,12 +692,9 @@ function WarehouseItems() {
                     step="any"
                     value={form.reorderLevel}
                     onChange={(e) =>
-                      setForm({
-                        ...form,
-                        reorderLevel: e.target.value,
-                      })
+                      setForm({ ...form, reorderLevel: e.target.value })
                     }
-                    placeholder="Enter reorder level"
+                    placeholder={t("warehouseItems.reorderLevelPlaceholder")}
                     className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-500"
                   />
                 </div>
@@ -775,7 +713,7 @@ function WarehouseItems() {
                     onClick={closeForm}
                     className="rounded-lg border border-slate-300 px-5 py-3 text-slate-600 hover:bg-slate-50"
                   >
-                    Cancel
+                    {t("warehouseItems.cancel")}
                   </button>
 
                   <button
@@ -784,18 +722,16 @@ function WarehouseItems() {
                     className="rounded-lg bg-blue-600 px-5 py-3 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                   >
                     {saving
-                      ? "Saving..."
+                      ? t("warehouseItems.saving")
                       : editingItem
-                        ? "Save Changes"
-                        : "Add Item"}
+                        ? t("warehouseItems.saveChanges")
+                        : t("warehouseItems.addItem")}
                   </button>
                 </div>
-
               </form>
             </div>
           </div>
         )}
-
       </div>
     </div>
   );

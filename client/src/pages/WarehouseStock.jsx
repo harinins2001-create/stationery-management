@@ -1,5 +1,5 @@
-
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Search,
   RefreshCw,
@@ -12,38 +12,40 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 
-function getStockStatus(currentStock, reorderLevel) {
+function getStockStatus(currentStock, reorderLevel, t) {
   const stock = Number(currentStock || 0);
   const reorder = Number(reorderLevel || 0);
 
   if (stock === 0) {
     return {
-      label: "Out of Stock",
+      label: t("warehouseStock.outOfStock"),
       className: "bg-red-100 text-red-700",
     };
   }
 
   if (stock <= reorder) {
     return {
-      label: "Reorder Level Reached",
+      label: t("warehouseStock.reorderLevelReached"),
       className: "bg-orange-100 text-orange-700",
     };
   }
 
   if (stock <= reorder + 2) {
     return {
-      label: "Low Stock",
+      label: t("warehouseStock.lowStock"),
       className: "bg-yellow-100 text-yellow-700",
     };
   }
 
   return {
-    label: "In Stock",
+    label: t("warehouseStock.inStock"),
     className: "bg-green-100 text-green-700",
   };
 }
 
 function WarehouseStock() {
+  const { t } = useTranslation();
+
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -64,7 +66,7 @@ function WarehouseStock() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Unable to load warehouse stock."
+          t("warehouseStock.loadError")
       );
     } finally {
       setLoading(false);
@@ -84,8 +86,9 @@ function WarehouseStock() {
       (item) =>
         getStockStatus(
           item.currentStock,
-          item.reorderLevel
-        ).label === status
+          item.reorderLevel,
+          t
+        ).label === t(status)
     ).length;
 
   const filteredItems = activeItems.filter((item) => {
@@ -170,9 +173,7 @@ function WarehouseStock() {
 
         {/* Header */}
         <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            
-          </div>
+          <div></div>
 
           <button
             onClick={fetchItems}
@@ -183,20 +184,23 @@ function WarehouseStock() {
               size={17}
               className={loading ? "animate-spin" : ""}
             />
-            Refresh Stock
+            {t("warehouseStock.refreshStock")}
           </button>
         </div>
 
         {/* Summary Cards */}
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
 
+          {/* Total Items */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-center gap-3">
               <Package className="text-blue-600" size={25} />
+
               <div>
                 <p className="text-sm text-slate-500">
-                  Total Items
+                  {t("warehouseStock.totalItems")}
                 </p>
+
                 <h2 className="text-2xl font-bold text-slate-800">
                   {activeItems.length}
                 </h2>
@@ -204,41 +208,55 @@ function WarehouseStock() {
             </div>
           </div>
 
+          {/* In Stock */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-sm text-slate-500">In Stock</p>
+            <p className="text-sm text-slate-500">
+              {t("warehouseStock.inStock")}
+            </p>
+
             <h2 className="mt-2 text-2xl font-bold text-green-600">
-              {getCount("In Stock")}
+              {getCount("warehouseStock.inStock")}
             </h2>
           </div>
 
+          {/* Low Stock */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="text-sm text-slate-500">Low Stock</p>
+            <p className="text-sm text-slate-500">
+              {t("warehouseStock.lowStock")}
+            </p>
+
             <h2 className="mt-2 text-2xl font-bold text-yellow-600">
-              {getCount("Low Stock")}
+              {getCount("warehouseStock.lowStock")}
             </h2>
           </div>
 
+          {/* Reorder Level Reached */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-center gap-2">
               <AlertTriangle className="text-orange-600" size={20} />
+
               <p className="text-sm text-slate-500">
-                Reorder Level Reached
+                {t("warehouseStock.reorderLevelReached")}
               </p>
             </div>
+
             <h2 className="mt-2 text-2xl font-bold text-orange-600">
-              {getCount("Reorder Level Reached")}
+              {getCount("warehouseStock.reorderLevelReached")}
             </h2>
           </div>
 
+          {/* Out of Stock */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-center gap-2">
               <XCircle className="text-red-600" size={20} />
+
               <p className="text-sm text-slate-500">
-                Out of Stock
+                {t("warehouseStock.outOfStock")}
               </p>
             </div>
+
             <h2 className="mt-2 text-2xl font-bold text-red-600">
-              {getCount("Out of Stock")}
+              {getCount("warehouseStock.outOfStock")}
             </h2>
           </div>
 
@@ -251,9 +269,10 @@ function WarehouseStock() {
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               size={19}
             />
+
             <input
               type="text"
-              placeholder="Search by item code, name or category..."
+              placeholder={t("warehouseStock.searchPlaceholder")}
               value={search}
               onChange={(e) => handleSearch(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-4 outline-none focus:border-blue-500"
@@ -274,17 +293,49 @@ function WarehouseStock() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-100 text-slate-600">
                 <tr>
-                  <th className="px-5 py-4">No.</th>
-                  <th className="px-5 py-4">Item Code</th>
-                  <th className="px-5 py-4">Item Name</th>
-                  <th className="px-5 py-4">Category</th>
-                  <th className="px-5 py-4">Unit</th>
-                  <th className="px-5 py-4">Opening Stock</th>
-                  <th className="px-5 py-4">Total Received</th>
-                  <th className="px-5 py-4">Total Issued</th>
-                  <th className="px-5 py-4">Current Stock</th>
-                  <th className="px-5 py-4">Reorder Level</th>
-                  <th className="px-5 py-4">Stock Status</th>
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.number")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.itemCode")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.itemName")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.category")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.unit")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.openingStock")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.totalReceived")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.totalIssued")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.currentStock")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.reorderLevel")}
+                  </th>
+
+                  <th className="px-5 py-4">
+                    {t("warehouseStock.stockStatus")}
+                  </th>
                 </tr>
               </thead>
 
@@ -295,7 +346,7 @@ function WarehouseStock() {
                       colSpan="11"
                       className="px-5 py-12 text-center text-slate-500"
                     >
-                      Loading warehouse stock...
+                      {t("warehouseStock.loading")}
                     </td>
                   </tr>
                 ) : paginatedItems.length === 0 ? (
@@ -304,14 +355,15 @@ function WarehouseStock() {
                       colSpan="11"
                       className="px-5 py-12 text-center text-slate-500"
                     >
-                      No warehouse stock items found.
+                      {t("warehouseStock.noItems")}
                     </td>
                   </tr>
                 ) : (
                   paginatedItems.map((item, index) => {
                     const status = getStockStatus(
                       item.currentStock,
-                      item.reorderLevel
+                      item.reorderLevel,
+                      t
                     );
 
                     return (
@@ -380,15 +432,18 @@ function WarehouseStock() {
 
               <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
                 <span>
-                  Showing{" "}
-                  <strong>{startIndex + 1}</strong> to{" "}
-                  <strong>{endIndex}</strong> of{" "}
-                  <strong>{totalItems}</strong> items
+                  {t("warehouseStock.showing")}{" "}
+                  <strong>{startIndex + 1}</strong>{" "}
+                  {t("warehouseStock.to")}{" "}
+                  <strong>{endIndex}</strong>{" "}
+                  {t("warehouseStock.of")}{" "}
+                  <strong>{totalItems}</strong>{" "}
+                  {t("warehouseStock.items")}
                 </span>
 
                 <div className="flex items-center gap-2">
                   <label htmlFor="pageSize">
-                    Rows per page:
+                    {t("warehouseStock.rowsPerPage")}
                   </label>
 
                   <select
@@ -397,6 +452,7 @@ function WarehouseStock() {
                     onChange={handlePageSizeChange}
                     className="rounded-md border border-slate-200 bg-white px-2 py-1 outline-none focus:border-blue-500"
                   >
+                    <option value={5}>5</option>
                     <option value={10}>10</option>
                     <option value={25}>25</option>
                     <option value={50}>50</option>
@@ -409,7 +465,7 @@ function WarehouseStock() {
                   onClick={() => goToPage(currentPage - 1)}
                   disabled={currentPage === 1}
                   className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  title="Previous page"
+                  title={t("warehouseStock.previousPage")}
                 >
                   <ChevronLeft size={18} />
                 </button>
@@ -432,7 +488,7 @@ function WarehouseStock() {
                   onClick={() => goToPage(currentPage + 1)}
                   disabled={currentPage === totalPages}
                   className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  title="Next page"
+                  title={t("warehouseStock.nextPage")}
                 >
                   <ChevronRight size={18} />
                 </button>
@@ -445,7 +501,7 @@ function WarehouseStock() {
         {/* Footer */}
         <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
           <CheckCircle size={15} />
-          Stock balances are based on the current warehouse item records.
+          {t("warehouseStock.footerNote")}
         </div>
 
       </div>

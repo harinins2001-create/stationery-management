@@ -1,4 +1,6 @@
+
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Package,
   PackageCheck,
@@ -13,6 +15,8 @@ import {
 import api from "../services/api";
 
 const WarehouseDashboard = () => {
+  const { t, i18n } = useTranslation();
+
   const [items, setItems] = useState([]);
   const [receipts, setReceipts] = useState([]);
   const [issues, setIssues] = useState([]);
@@ -43,7 +47,7 @@ const WarehouseDashboard = () => {
       console.error("Warehouse dashboard error:", err);
       setError(
         err.response?.data?.message ||
-          "Unable to load warehouse dashboard data.",
+          t("warehouseDashboard.loadError")
       );
     } finally {
       setLoading(false);
@@ -55,7 +59,7 @@ const WarehouseDashboard = () => {
   }, []);
 
   const activeItems = items.filter(
-    (item) => item.isActive !== false && item.isDeleted !== true,
+    (item) => item.isActive !== false && item.isDeleted !== true
   );
 
   const getStockStatus = (item) => {
@@ -70,36 +74,38 @@ const WarehouseDashboard = () => {
 
   const stockCounts = {
     total: activeItems.length,
-    inStock: activeItems.filter((item) => getStockStatus(item) === "In Stock")
-      .length,
-    lowStock: activeItems.filter((item) => getStockStatus(item) === "Low Stock")
-      .length,
+    inStock: activeItems.filter(
+      (item) => getStockStatus(item) === "In Stock"
+    ).length,
+    lowStock: activeItems.filter(
+      (item) => getStockStatus(item) === "Low Stock"
+    ).length,
     reorder: activeItems.filter(
-      (item) => getStockStatus(item) === "Reorder Level Reached",
+      (item) => getStockStatus(item) === "Reorder Level Reached"
     ).length,
     outOfStock: activeItems.filter(
-      (item) => getStockStatus(item) === "Out of Stock",
+      (item) => getStockStatus(item) === "Out of Stock"
     ).length,
   };
 
   const totalOpeningStock = activeItems.reduce(
     (sum, item) => sum + Number(item.openingStock || 0),
-    0,
+    0
   );
 
   const totalReceived = activeItems.reduce(
     (sum, item) => sum + Number(item.totalStockIn || 0),
-    0,
+    0
   );
 
   const totalIssued = activeItems.reduce(
     (sum, item) => sum + Number(item.totalStockOut || 0),
-    0,
+    0
   );
 
   const currentStock = activeItems.reduce(
     (sum, item) => sum + Number(item.currentStock || 0),
-    0,
+    0
   );
 
   const recentActivities = [
@@ -128,36 +134,40 @@ const WarehouseDashboard = () => {
 
     if (Number.isNaN(date.getTime())) return "-";
 
-    return date.toLocaleDateString();
+    const locale = i18n.language?.startsWith("zh")
+      ? "zh-CN"
+      : "en-GB";
+
+    return date.toLocaleDateString(locale);
   };
 
   const summaryCards = [
     {
-      title: "Total Items",
+      title: t("warehouseDashboard.totalItems"),
       value: stockCounts.total,
       icon: Package,
       color: "bg-blue-100 text-blue-600",
     },
     {
-      title: "In Stock",
+      title: t("warehouseDashboard.inStock"),
       value: stockCounts.inStock,
       icon: PackageCheck,
       color: "bg-green-100 text-green-600",
     },
     {
-      title: "Low Stock",
+      title: t("warehouseDashboard.lowStock"),
       value: stockCounts.lowStock,
       icon: AlertTriangle,
       color: "bg-yellow-100 text-yellow-600",
     },
     {
-      title: "Reorder Level Reached",
+      title: t("warehouseDashboard.reorderLevelReached"),
       value: stockCounts.reorder,
       icon: PackageMinus,
       color: "bg-orange-100 text-orange-600",
     },
     {
-      title: "Out of Stock",
+      title: t("warehouseDashboard.outOfStock"),
       value: stockCounts.outOfStock,
       icon: XCircle,
       color: "bg-red-100 text-red-600",
@@ -165,17 +175,33 @@ const WarehouseDashboard = () => {
   ];
 
   const stockCards = [
-    { title: "Opening Stock", value: totalOpeningStock, icon: Package },
-    { title: "Stock Received", value: totalReceived, icon: ArrowDownCircle },
-    { title: "Stock Issued", value: totalIssued, icon: ArrowUpCircle },
-    { title: "Current Stock", value: currentStock, icon: Activity },
+    {
+      title: t("warehouseDashboard.openingStock"),
+      value: totalOpeningStock,
+      icon: Package,
+    },
+    {
+      title: t("warehouseDashboard.stockReceived"),
+      value: totalReceived,
+      icon: ArrowDownCircle,
+    },
+    {
+      title: t("warehouseDashboard.stockIssued"),
+      value: totalIssued,
+      icon: ArrowUpCircle,
+    },
+    {
+      title: t("warehouseDashboard.currentStock"),
+      value: currentStock,
+      icon: Activity,
+    },
   ];
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <RefreshCw className="animate-spin mr-2" size={22} />
-        <span>Loading warehouse dashboard...</span>
+        <span>{t("warehouseDashboard.loading")}</span>
       </div>
     );
   }
@@ -190,17 +216,19 @@ const WarehouseDashboard = () => {
           className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
         >
           <RefreshCw size={17} />
-          Refresh
+          {t("warehouseDashboard.refresh")}
         </button>
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 text-red-700 rounded-lg">{error}</div>
+        <div className="p-4 bg-red-50 text-red-700 rounded-lg">
+          {error}
+        </div>
       )}
 
       <section>
         <h2 className="text-lg font-semibold text-gray-700 mb-3">
-          Inventory Summary
+          {t("warehouseDashboard.inventorySummary")}
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
@@ -214,11 +242,14 @@ const WarehouseDashboard = () => {
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-gray-500">{card.title}</p>
+                    <p className="text-sm text-gray-500">
+                      {card.title}
+                    </p>
                     <h3 className="text-2xl font-bold text-gray-800 mt-2">
                       {card.value.toLocaleString()}
                     </h3>
                   </div>
+
                   <div className={`p-3 rounded-lg ${card.color}`}>
                     <Icon size={23} />
                   </div>
@@ -231,7 +262,7 @@ const WarehouseDashboard = () => {
 
       <section>
         <h2 className="text-lg font-semibold text-gray-700 mt-6 mb-5">
-          Stock Overview
+          {t("warehouseDashboard.stockOverview")}
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -247,8 +278,11 @@ const WarehouseDashboard = () => {
                   <div className="p-3 rounded-lg bg-indigo-100 text-indigo-600">
                     <Icon size={23} />
                   </div>
+
                   <div>
-                    <p className="text-sm text-gray-500">{card.title}</p>
+                    <p className="text-sm text-gray-500">
+                      {card.title}
+                    </p>
                     <h3 className="text-xl font-bold text-gray-800">
                       {card.value.toLocaleString()}
                     </h3>
@@ -259,8 +293,6 @@ const WarehouseDashboard = () => {
           })}
         </div>
       </section>
-
-      
     </div>
   );
 };
