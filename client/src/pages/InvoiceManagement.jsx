@@ -1014,8 +1014,7 @@ export default function InvoiceManagement() {
 
       {/* TOOLBAR */}
       <div className="invoice-toolbar invoice-no-print">
-        <h1>{t("invoices.title")}</h1>
-
+        
         <div className="invoice-actions">
           <button
             type="button"
